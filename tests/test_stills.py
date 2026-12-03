@@ -1,0 +1,298 @@
+"""Tests for the persona rules and the stills stage. Run: python -m unittest discover -s tests -t ."""
+import contextlib
+import copy
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from comfyavatar import cli, core, stills
+
+ROOT = core.ROOT
+LIBRARY = json.loads((ROOT / "library.json").read_text(encoding="utf-8"))
+PERSONA = json.loads((ROOT / "personas" / "example.json").read_text(encoding="utf-8"))
+CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+
+
+def spec(count=10, looks=None, seed=7, persona=None):
+    return {
+        "name": "t", "count": count, "seed": seed,
+        "persona_data": copy.deepcopy(persona or PERSONA),
+        "looks": looks or [{"outfit": "a white knit dress", "place": "living-room"}],
+    }
+
+
+def links_resolve(graph):
+    """Every [node, output] link of an API graph points at a node of that graph."""
+    return all(v[0] in graph for node in graph.values() for v in node["inputs"].values()
+               if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str))
+
+
+class PersonaRules(unittest.TestCase):
+    def test_age_and_description_are_written_out(self):
+        text = stills.persona_text(PERSONA)
+        self.assertTrue(text.startswith("a 28-year-old Korean woman"))
+        self.assertIn("coral lipstick", text)
+
+    def test_masked_pose_drops_the_lips(self):
+        self.assertNotIn("lips", stills.persona_text(PERSONA, masked=True))
+        jobs, _ = stills.plan_jobs(spec(count=30, looks=[{"outfit": "a black top", "place": "studio-grey", "pose_ids": ["mask-closeup"]}]), LIBRARY)
+        self.assertEqual(len(jobs), 1)
+        self.assertNotIn("lipstick", jobs[0]["prompt"])
+        self.assertIn("face mask", jobs[0]["prompt"])
+        self.assertTrue(jobs[0]["masked"])
+
+    def test_age_below_the_floor_is_refused(self):
+        for age in (20, 17, "28", None, True):
+            with self.assertRaises(core.SetError, msg=repr(age)):
+                stills.plan_jobs(spec(persona=dict(PERSONA, age=age)), LIBRARY)
+
+    def test_persona_must_be_marked_fictional(self):
+        for value in (False, None, "yes"):
+            with self.assertRaises(core.SetError):
+                stills.plan_jobs(spec(persona=dict(PERSONA, fictional=value)), LIBRARY)
+
+    def test_underage_wording_is_refused_everywhere(self):
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(spec(persona=dict(PERSONA, face="Korean girl with long hair")), LIBRARY)
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(spec(looks=[{"outfit": "a school uniform", "place": "living-room"}]), LIBRARY)
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(spec(looks=[{"outfit": "a dress", "place": {"text": "a Teen bedroom"}}]), LIBRARY)
+        place = {"text": "a studio", "poses": [{"id": "p", "shot": "Close-up,", "action": "smiles", "motion": "She waves like a schoolgirl."}]}
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(spec(looks=[{"outfit": "a dress", "place": place}]), LIBRARY)
+
+    def test_ordinary_words_that_contain_a_blocked_word_pass(self):
+        # "kid" in "kidney", "minor" in "minority", "teen" in "eighteenth": only whole words are refused.
+        core.check_text("x", "a kidney-shaped pool on the eighteenth floor, a minority report poster")
+
+    def test_a_trained_lora_needs_its_trigger_and_a_plain_file_name(self):
+        lora = {"file": "example.safetensors", "strength": 0.9}
+        core.validate_persona(dict(PERSONA, lora=lora))
+        with self.assertRaises(core.SetError):
+            core.validate_persona({k: v for k, v in dict(PERSONA, lora=lora).items() if k != "trigger"})
+        for bad in ({"file": "example.ckpt"}, {"file": "..\\x.safetensors"}, {"file": "a.safetensors", "strength": "1"}, "a.safetensors"):
+            with self.assertRaises(core.SetError, msg=repr(bad)):
+                core.validate_persona(dict(PERSONA, lora=bad))
+        with self.assertRaises(core.SetError):
+            core.validate_persona(dict(PERSONA, trigger="two words"))
+
+
+class Planning(unittest.TestCase):
+    def test_the_shot_type_leads_every_prompt(self):
+        jobs, _ = stills.plan_jobs(spec(count=26), LIBRARY)
+        shots = {p["shot"].strip() for p in LIBRARY["poses"] + LIBRARY["places"]["living-room"]["poses"]}
+        for j in jobs:
+            self.assertTrue(any(j["prompt"].startswith(s) for s in shots), j["prompt"][:80])
+            self.assertIn("She wears a white knit dress and ", j["prompt"])
+            self.assertTrue(j["prompt"].endswith(LIBRARY["style"]))
+
+    def test_same_seed_same_plan_other_seed_other_order(self):
+        a, _ = stills.plan_jobs(spec(count=12, seed=5), LIBRARY)
+        b, _ = stills.plan_jobs(spec(count=12, seed=5), LIBRARY)
+        c, _ = stills.plan_jobs(spec(count=12, seed=6), LIBRARY)
+        self.assertEqual(a, b)
+        self.assertNotEqual([j["pose"] for j in a], [j["pose"] for j in c])
+
+    def test_no_pose_repeats_inside_a_look_and_the_count_is_capped(self):
+        distinct = len(LIBRARY["poses"]) + len(LIBRARY["places"]["living-room"]["poses"])
+        jobs, warnings = stills.plan_jobs(spec(count=distinct + 9), LIBRARY)
+        self.assertEqual(len(jobs), distinct)
+        self.assertEqual(len({j["pose"] for j in jobs}), distinct)
+        self.assertEqual(len(warnings), 1)
+        jobs, warnings = stills.plan_jobs(spec(count=distinct + 9), LIBRARY, allow_repeats=True)
+        self.assertEqual(len(jobs), distinct + 9)
+        self.assertEqual(warnings, [])
+
+    def test_pictures_are_shared_out_across_looks_in_order(self):
+        looks = [{"outfit": "a dress", "place": "courtyard"}, {"outfit": "a suit", "place": "office"}, {"outfit": "a coat", "place": "cafe"}]
+        jobs, _ = stills.plan_jobs(spec(count=10, looks=looks), LIBRARY)
+        self.assertEqual([j["place"] for j in jobs], ["courtyard"] * 4 + ["office"] * 3 + ["cafe"] * 3)
+        self.assertEqual([j["index"] for j in jobs], list(range(1, 11)))
+        self.assertEqual(len({j["seed"] for j in jobs}), 10)
+        self.assertEqual(len({j["name"] for j in jobs}), 10)
+
+    def test_unknown_place_and_empty_set_are_refused(self):
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(spec(looks=[{"outfit": "a dress", "place": "moon-base"}]), LIBRARY)
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(dict(spec(), looks=[]), LIBRARY)
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(spec(count=0), LIBRARY)
+
+    def test_a_job_carries_what_the_later_stages_need(self):
+        jobs, _ = stills.plan_jobs(spec(count=3), LIBRARY)
+        for j in jobs:
+            for key in ("shot", "action", "place_text", "motion", "masked"):
+                self.assertIn(key, j)
+            self.assertTrue(j["motion"])
+
+
+class GraphAndResume(unittest.TestCase):
+    def test_every_prompt_is_encoded_before_any_sampler_runs(self):
+        jobs, _ = stills.plan_jobs(spec(count=5), LIBRARY)
+        g = stills.build_graph(jobs, CFG, "sets/t")
+        # Walk back from the shared negative: it must reach all five encodes.
+        reached, stack = set(), ["neg"]
+        while stack:
+            node = stack.pop()
+            for v in g[node]["inputs"].values():
+                if isinstance(v, list) and v[0] not in reached:
+                    reached.add(v[0])
+                    stack.append(v[0])
+        self.assertTrue({f"enc{n}" for n in range(5)} <= reached)
+        for n, job in enumerate(jobs):
+            ks = g[f"ks{n}"]["inputs"]
+            self.assertEqual(ks["negative"], ["neg", 0])
+            self.assertEqual(ks["positive"], [f"enc{n}", 0])
+            self.assertEqual(ks["seed"], job["seed"])
+            self.assertEqual(g[f"enc{n}"]["inputs"]["text"], job["prompt"])
+            self.assertEqual(g[f"save{n}"]["inputs"]["filename_prefix"], f"sets/t/{job['name']}")
+        self.assertEqual(g["latent"]["inputs"]["width"], CFG["width"])
+        self.assertEqual(g["latent"]["inputs"]["height"], CFG["height"])
+        self.assertEqual(g["shift"]["inputs"]["model"], ["unet", 0])
+        self.assertNotIn("lora", g)
+        self.assertTrue(links_resolve(g))
+
+    def test_a_single_picture_graph_is_valid(self):
+        jobs, _ = stills.plan_jobs(spec(count=1), LIBRARY)
+        g = stills.build_graph(jobs, CFG, "sets/t")
+        self.assertEqual(g["neg"]["inputs"]["conditioning"], ["enc0", 0])
+        self.assertNotIn("comb1", g)
+
+    def test_a_persona_lora_sits_between_the_model_and_the_sampler_and_names_its_trigger(self):
+        persona = dict(PERSONA, lora={"file": "example.safetensors", "strength": 0.8})
+        jobs, _ = stills.plan_jobs(spec(count=2, persona=persona), LIBRARY)
+        for j in jobs:
+            self.assertIn(f"of {PERSONA['trigger']}, a 28-year-old Korean woman", j["prompt"])
+        g = stills.build_graph(jobs, CFG, "sets/t", persona["lora"])
+        self.assertEqual(g["lora"]["inputs"], {"model": ["unet", 0], "lora_name": "example.safetensors", "strength_model": 0.8})
+        self.assertEqual(g["shift"]["inputs"]["model"], ["lora", 0])
+        self.assertTrue(links_resolve(g))
+        plain, _ = stills.plan_jobs(spec(count=2), LIBRARY)
+        self.assertNotIn(PERSONA["trigger"], plain[0]["prompt"])
+
+    def test_a_rerun_skips_the_pictures_that_exist(self):
+        jobs, _ = stills.plan_jobs(spec(count=4), LIBRARY)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(len(stills.pending_jobs(d, jobs)), 4)
+            (Path(d) / f"{jobs[1]['name']}_00001_.png").write_bytes(b"x")
+            (Path(d) / f"{jobs[3]['name']}_00001_.png").write_bytes(b"x")
+            self.assertEqual([j["name"] for j in stills.pending_jobs(d, jobs)], [jobs[0]["name"], jobs[2]["name"]])
+
+    def test_chunks_cover_everything_once(self):
+        self.assertEqual(core.chunks(list(range(7)), 3), [[0, 1, 2], [3, 4, 5], [6]])
+        self.assertEqual(core.chunks([], 3), [])
+
+    def test_the_manifest_round_trips_and_an_old_one_is_refused(self):
+        jobs, _ = stills.plan_jobs(spec(count=3), LIBRARY)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(core.SetError):
+                stills.read_manifest(d)
+            (Path(d) / f"{jobs[0]['name']}_00001_.png").write_bytes(b"x")
+            stills.write_manifest(d, dict(spec(), persona="personas/example.json"), CFG, jobs, {jobs[0]["name"]: 20.5})
+            rows = stills.read_manifest(d)
+            self.assertEqual([r["name"] for r in rows], [j["name"] for j in jobs])
+            self.assertEqual(rows[0]["file"], f"{jobs[0]['name']}_00001_.png")
+            self.assertIsNone(rows[1]["file"])
+            old = {"pictures": [{"index": 1, "name": "001-spin", "pose": "spin", "prompt": "x"}]}
+            (Path(d) / "manifest.json").write_text(json.dumps(old), encoding="utf-8")
+            with self.assertRaises(core.SetError):
+                stills.read_manifest(d)
+
+
+class Jobs(unittest.TestCase):
+    """Waiting on a ComfyUI job, with the server's answers faked."""
+
+    def wait(self, answers, problem=None):
+        answers = iter(answers)
+        with mock.patch.object(core, "call", lambda url, path, **kw: next(answers)):
+            return core.wait_prompt("http://x", "p1", poll=0, problem=problem)
+
+    def test_a_finished_job_returns_and_a_failed_one_is_refused(self):
+        done = {"p1": {"status": {"status_str": "success"}, "outputs": {"save": {}}}}
+        self.assertEqual(self.wait([{}, {}, done]), done["p1"])
+        failed = {"p1": {"status": {"status_str": "error", "messages": [["execution_error", {"exception_message": "boom"}]]}}}
+        with self.assertRaises(core.SetError) as caught:
+            self.wait([{}, failed])
+        self.assertIn("boom", str(caught.exception))
+
+    def test_a_job_comfyui_dropped_after_an_error_is_refused_instead_of_waited_on_forever(self):
+        with self.assertRaises(core.SetError) as caught:
+            self.wait([{}] * 50, problem=lambda: "Allocation on device 0 would exceed allowed memory. (out of memory)")
+        self.assertIn("out of memory", str(caught.exception))
+        # An error that the history then reports is told the usual way, with ComfyUI's own message.
+        failed = {"p1": {"status": {"status_str": "error", "messages": [["execution_error", {"exception_message": "bad size"}]]}}}
+        with self.assertRaises(core.SetError) as caught:
+            self.wait([{}, failed], problem=lambda: "bad size")
+        self.assertIn("job failed", str(caught.exception))
+
+    def test_the_log_of_a_started_comfyui_is_read_for_errors_after_the_job_began(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "comfyui.log"
+            log.write_text("\x1b[31m[ERROR]\x1b[0m !!! Exception during processing !!! an older job\n", encoding="utf-8")
+            server = core.Server(dict(CFG), log_path=log)
+            self.assertIsNone(server.log_mark())  # a server this run did not start has no log to read
+            self.assertIsNone(server.log_problem(None))
+            server.proc = object()
+            mark = server.log_mark()
+            self.assertIsNone(server.log_problem(mark))
+            with open(log, "a", encoding="utf-8") as f:
+                f.write("Training LoRA:   0%|\n\x1b[1m\x1b[31m[ERROR]\x1b[0m !!! Exception during processing !!! Allocation on device 0 (out of memory)\n\x1b[31m[ERROR]\x1b[0m Traceback\n")
+            self.assertEqual(server.log_problem(mark), "Allocation on device 0 (out of memory)")
+
+
+class ConfigAndShippedFiles(unittest.TestCase):
+    def test_a_local_config_overrides_key_by_key(self):
+        merged = core.merge({"comfy_dir": "a", "model": {"unet": "x", "steps": 8}, "port": 1}, {"comfy_dir": "b", "model": {"steps": 9}})
+        self.assertEqual(merged, {"comfy_dir": "b", "model": {"unet": "x", "steps": 9}, "port": 1})
+
+    def test_extra_comfyui_flags_come_from_the_config(self):
+        cfg = dict(CFG, python="py.exe", port=8200)
+        self.assertEqual(core.server_command(cfg), ["py.exe", "main.py", "--listen", "127.0.0.1", "--port", "8200"])
+        self.assertEqual(core.server_command(dict(cfg, comfy_args=["--disable-dynamic-vram"]))[-1], "--disable-dynamic-vram")
+        with self.assertRaises(core.SetError):
+            core.server_command(dict(cfg, comfy_args="--lowvram"))
+
+    def test_the_example_sets_plan_cleanly(self):
+        for name in ("knit-living-room", "day-out"):
+            s = core.load_set(ROOT / "sets" / f"{name}.json")
+            jobs, warnings = stills.plan_jobs(s, LIBRARY)
+            self.assertEqual(len(jobs), s["count"], name)
+            self.assertEqual(warnings, [], name)
+
+    def test_pose_ids_are_unique_within_each_place(self):
+        generic = [p["id"] for p in LIBRARY["poses"]]
+        self.assertEqual(len(generic), len(set(generic)))
+        for key, place in LIBRARY["places"].items():
+            ids = generic + [p["id"] for p in place.get("poses", [])]
+            self.assertEqual(len(ids), len(set(ids)), key)
+
+    def test_the_plan_command_prints_and_a_refusal_returns_1(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["plan", str(ROOT / "sets" / "knit-living-room.json"), "--count", "2"]), 0)
+        self.assertIn("2 pictures for set", out.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(cli.main(["plan", str(ROOT / "sets" / "nothing-here.json")]), 1)
+        self.assertIn("refused:", err.getvalue())
+
+    def test_check_knows_the_files_of_every_stage(self):
+        files = cli.stage_files(CFG)
+        self.assertEqual(set(files), {"stills", "video wan22-14b-fast", "video wan22-14b", "video wan22-5b", "train"})
+        self.assertEqual(len(files["video wan22-14b-fast"]), 6)
+        self.assertEqual(len(files["video wan22-14b"]), 4)
+        for stage, pairs in files.items():
+            self.assertIn(stage.split()[0], cli.NODES)
+            for kind, name in pairs:
+                self.assertIn(kind, cli.LOADERS)
+                self.assertIn(name, cli.SOURCES, name)
+        have = {"unet": [CFG["model"]["unet"]], "clip": [CFG["model"]["clip"]], "vae": [], "lora": None}
+        self.assertEqual(cli.missing_files(files["stills"], have), [("vae", CFG["model"]["vae"])])
+
+
+if __name__ == "__main__":
+    unittest.main()

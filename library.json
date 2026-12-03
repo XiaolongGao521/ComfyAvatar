@@ -1,0 +1,121 @@
+{
+  "style": "Glossy magazine pictorial photograph, soft even lighting, natural colors, crisp detail.",
+  "motion_style": "Smooth, natural movement in real time. Her face, hair, outfit and the place stay as they are in the first frame.",
+  "motion_default": "She shifts her weight, turns her head slightly and smiles, her hair moving gently; the camera slowly pushes in.",
+  "poses": [
+    {"id": "stand-front", "shot": "Three-quarter photograph from the front,", "action": "stands relaxed with one hand on her hip, looking at the camera with a slight smile",
+     "motion": "She shifts her weight from one hip to the other and tilts her head, her smile widening; the camera slowly pushes in."},
+    {"id": "walk-toward", "shot": "Full-body photograph taken from a distance, her whole figure in frame from head to feet with the floor visible below her feet,", "action": "walks toward the camera mid-stride, looking off to one side, not at the camera",
+     "motion": "She keeps walking toward the camera with a relaxed stride, her hair and clothes moving with each step; the camera moves backward at her pace."},
+    {"id": "walk-away-lookback", "shot": "Photograph taken from behind her,", "action": "walks away from the camera, her head turned to look back over her shoulder",
+     "motion": "She walks away slowly, then glances back over her shoulder and smiles; the camera follows a step behind."},
+    {"id": "profile-gaze", "shot": "Side-profile medium shot,", "action": "stands in full profile gazing into the distance, her hair moving in the air",
+     "motion": "A breeze moves her hair as she slowly turns her face toward the camera; the camera stays still."},
+    {"id": "hair-tie", "shot": "Medium shot from the front,", "action": "raises both arms to tie her hair into a ponytail, looking at the camera",
+     "motion": "She finishes tying her ponytail, lowers her arms and shakes her head lightly; the camera stays still."},
+    {"id": "crouch", "shot": "Full-body photograph at ground level,", "action": "crouches with her elbows resting on her knees, looking straight at the camera",
+     "motion": "She tilts her head and rests her chin on one hand, smiling; the camera slowly lowers toward her."},
+    {"id": "sit-cross-legged", "shot": "Full-body photograph at floor level,", "action": "sits cross-legged on the ground with her hands resting on her ankles, smiling at the camera",
+     "motion": "She sways gently from side to side and laughs, brushing her hair back with one hand; the camera stays still."},
+    {"id": "sit-from-above", "shot": "High-angle photograph looking down from above,", "action": "sits on the ground with her legs stretched out, leaning back on her hands, looking up at the camera",
+     "motion": "She leans her head back and smiles up at the camera; the camera slowly descends toward her."},
+    {"id": "low-angle-stand", "shot": "Low-angle full-body photograph taken from near the ground,", "action": "stands tall with her arms loosely crossed, looking down at the camera",
+     "motion": "She uncrosses her arms and runs one hand through her hair, looking down at the camera; the camera rises slowly."},
+    {"id": "closeup-front", "shot": "Close-up portrait,", "action": "looks straight at the camera with a calm expression, her hair framing her face",
+     "motion": "She blinks, then her lips curve into a slow smile as she tilts her head slightly; the camera stays still."},
+    {"id": "closeup-laugh", "shot": "Close-up portrait,", "action": "laughs with her eyes closed, one hand near her cheek",
+     "motion": "She laughs, opens her eyes and looks at the camera, her shoulders moving; the camera stays still."},
+    {"id": "closeup-profile", "shot": "Close-up photograph from the side,", "action": "turns her face to a three-quarter profile, her eyes looking away from the camera",
+     "motion": "She slowly turns her face toward the camera and meets it with her eyes; the camera stays still."},
+    {"id": "behind-hair", "shot": "Three-quarter photograph taken from behind her,", "action": "stands with her back to the camera, both hands lifting her hair, looking back over her shoulder",
+     "motion": "She lets her hair fall from her hands and turns her upper body toward the camera; the camera slowly circles to her side."},
+    {"id": "stretch-up", "shot": "Three-quarter photograph from the front,", "action": "stretches both arms high above her head with her eyes closed and a relaxed smile",
+     "motion": "She lowers her arms from the stretch, opens her eyes and smiles at the camera; the camera stays still."},
+    {"id": "kneel", "shot": "Full-body photograph,", "action": "kneels on the ground sitting back on her heels, her hands on her thighs, looking at the camera",
+     "motion": "She leans forward slightly and tucks her hair behind one ear, smiling; the camera slowly pushes in."},
+    {"id": "lean-forward", "shot": "Medium shot from the front,", "action": "leans slightly toward the camera with her hands on her knees, smiling",
+     "motion": "She straightens up, laughing, and brushes her hair back with one hand; the camera stays still."},
+    {"id": "spin", "shot": "Full-body action photograph,", "action": "turns in a spin with her hair flying out, laughing, one foot off the ground",
+     "motion": "She finishes the spin, her hair and clothes settling, and laughs toward the camera; the camera stays still."},
+    {"id": "look-down", "shot": "Medium shot from a slightly high angle,", "action": "looks down with a soft smile while tucking her hair behind one ear",
+     "motion": "She raises her eyes to the camera and smiles; the camera slowly pushes in."},
+    {"id": "wide-off-centre", "shot": "Wide photograph taken from far back, her whole figure small at one side of the frame and the surroundings filling most of the picture,", "action": "stands with one hand in her hair, looking past the camera",
+     "motion": "She walks a few slow steps across the frame, one hand in her hair; the camera pans gently to follow."},
+    {"id": "mask-closeup", "masked": true, "shot": "Close-up photograph,", "action": "has a white KF94 face mask that fully covers her nose, mouth and chin, one hand adjusting its ear loop, looking at the camera",
+     "motion": "She adjusts the ear loop of the mask, her eyes smiling at the camera; the camera stays still."}
+  ],
+  "places": {
+    "living-room": {
+      "text": "a sunlit living room with a beige sofa, a cream rug and sheer white curtains",
+      "poses": [
+        {"id": "window-profile", "shot": "Full-body photograph, head to bare feet in frame,", "action": "stands by the window with one hand holding the curtain aside, looking outside, her face in profile",
+         "motion": "She lets the curtain fall, turns from the window and looks toward the camera; the camera stays still."},
+        {"id": "sofa-knees", "shot": "Full-body photograph,", "action": "sits sideways on the sofa hugging her knees, her chin resting on them, looking at the camera",
+         "motion": "She lifts her chin from her knees and smiles, rocking slightly; the camera slowly pushes in."},
+        {"id": "sofa-prone", "shot": "Full-body photograph from the side,", "action": "lies on her stomach along the sofa, propped on her elbows with her chin in her hands, her feet raised behind her, smiling at the camera",
+         "motion": "She swings her raised feet back and forth and tilts her head, smiling; the camera stays still."},
+        {"id": "armrest-closeup", "shot": "Close-up portrait,", "action": "rests her head sideways on the sofa armrest, her hair spread over it, looking at the camera with a soft smile",
+         "motion": "She blinks slowly and smiles, her fingers moving through her hair; the camera stays still."},
+        {"id": "walk-mug", "shot": "Full-body photograph, head to bare feet in frame,", "action": "walks barefoot across the room toward the camera holding a mug, laughing",
+         "motion": "She keeps walking toward the camera, laughing, and lifts the mug for a sip; the camera moves backward at her pace."},
+        {"id": "sofa-recline", "shot": "Full-body photograph from the front,", "action": "reclines along the sofa with one arm behind her head, looking at the camera",
+         "motion": "She stretches along the sofa and turns her face to the camera with a slow smile; the camera glides slowly along the sofa."}
+      ]
+    },
+    "rooftop-pool": {
+      "text": "a rooftop pool deck under a clear blue sky",
+      "poses": [
+        {"id": "pool-edge-sit", "shot": "Wide photograph taken from the side at a distance, with the whole pool deck visible,", "action": "sits on the edge of the pool with her feet in the water, leaning back on her hands, her face tilted up to the sun with her eyes closed",
+         "motion": "She moves her feet in the water, making ripples, then lowers her face from the sun and looks at the camera; the camera stays still."},
+        {"id": "lounger", "shot": "Full-body photograph,", "action": "sits on a sun lounger with a towel over her shoulders, one knee drawn up, looking at the camera",
+         "motion": "She pulls the towel closer around her shoulders and smiles; the camera slowly pushes in."}
+      ]
+    },
+    "courtyard": {
+      "text": "an apartment complex courtyard in daylight",
+      "poses": [
+        {"id": "bench", "shot": "Full-body photograph,", "action": "sits on a bench with her legs crossed and a small handbag beside her, looking at the camera",
+         "motion": "She brushes her hair back with one hand and smiles, a breeze moving the leaves behind her; the camera stays still."}
+      ]
+    },
+    "hotel-corridor": {
+      "text": "a hotel corridor with warm wall lights",
+      "poses": [
+        {"id": "door-lean", "shot": "Full-body photograph,", "action": "leans back against a door with one knee bent, looking at the camera",
+         "motion": "She pushes off from the door and takes a step toward the camera; the camera moves back slowly."}
+      ]
+    },
+    "cafe": {
+      "text": "a cafe with a wooden table by a large window",
+      "poses": [
+        {"id": "cup-window", "shot": "Close-up photograph from the side,", "action": "sits at the window table holding a cup with both hands near her chin, gazing out of the window",
+         "motion": "She takes a sip from the cup and lowers it, still gazing out of the window, steam rising from the cup; the camera stays still."},
+        {"id": "chin-hand", "shot": "Medium shot across the table,", "action": "sits at the table with her chin resting on one hand, a latte in front of her, looking at the camera",
+         "motion": "She stirs the latte with a spoon, then looks up and smiles; the camera slowly pushes in."}
+      ]
+    },
+    "studio-grey": {
+      "text": "a photo studio with a plain light grey backdrop",
+      "poses": [
+        {"id": "stool", "shot": "Full-body photograph,", "action": "sits on a tall stool with one foot on its rung and her hands on the seat, looking at the camera",
+         "motion": "She shifts on the stool and swings her free foot, tilting her head; the camera stays still."}
+      ]
+    },
+    "office": {
+      "text": "a high-rise office with floor-to-ceiling windows",
+      "poses": [
+        {"id": "desk-edge", "shot": "Full-body photograph from several meters away at eye level,", "action": "sits on the edge of a desk with her legs crossed, looking down at a tablet in her hands",
+         "motion": "She swipes on the tablet, then looks up from it toward the camera; the camera slowly pushes in."}
+      ]
+    },
+    "beach": {
+      "text": "a sandy beach at golden hour",
+      "poses": [
+        {"id": "beach-sit", "shot": "Full-body photograph,", "action": "sits on the sand with her legs to one side, the wind in her hair, looking at the camera",
+         "motion": "The wind moves her hair as she looks out to the sea and back at the camera, smiling; the camera stays still."},
+        {"id": "shoreline-walk", "shot": "Wide photograph taken from the side,", "action": "walks barefoot along the shoreline carrying her sandals in one hand, looking out at the sea",
+         "motion": "She keeps walking along the shoreline as small waves reach her feet; the camera tracks beside her."}
+      ]
+    }
+  }
+}

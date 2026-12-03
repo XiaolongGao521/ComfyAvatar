@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# this machine's own paths and settings, laid over config.json
+config.local.json

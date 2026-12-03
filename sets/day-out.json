@@ -1,0 +1,12 @@
+{
+  "name": "day-out",
+  "persona": "personas/example.json",
+  "count": 24,
+  "seed": 4000,
+  "looks": [
+    {"outfit": "a tight beige ribbed knit midi dress and heels", "place": "courtyard"},
+    {"outfit": "a black turtleneck and tailored grey trousers", "place": "cafe"},
+    {"outfit": "a fitted black blazer over a white blouse and a grey pencil skirt", "place": "office"},
+    {"outfit": "a light blue halter bikini", "place": "rooftop-pool"}
+  ]
+}
