@@ -6,6 +6,7 @@
     python avatar.py video   sets/knit-living-room.json --clips 8
     python avatar.py dataset example sets/knit-living-room.json sets/day-out.json
     python avatar.py train   example
+    python avatar.py app                 the setup and control page in the browser
 """
 import argparse
 import json
@@ -14,34 +15,12 @@ import time
 from pathlib import Path
 
 from . import lora, stills, video
+from .models import LOADERS, SOURCES, source_url, stage_files  # noqa: F401  (SOURCES: for the tests)
 from .core import (
     Server, SetError, call, check_name, chunks, input_dir, installed, load_config, load_library, load_set,
     output_dir, set_dir_of, validate_persona,
 )
 
-# Where the default model files come from, for `check`.
-HF = "https://huggingface.co/Comfy-Org"
-SOURCES = {
-    "z_image_turbo_int8_convrot.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
-    "z_image_turbo_bf16.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
-    "qwen_3_4b_fp8_mixed.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
-    "ae.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
-    "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
-    "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
-    "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
-    "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
-    "wan2.2_ti2v_5B_fp16.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
-    "umt5_xxl_fp8_e4m3fn_scaled.safetensors": f"{HF}/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-    "wan_2.1_vae.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
-    "wan2.2_vae.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors",
-}
-# loader node, its input, and the models folder that input lists
-LOADERS = {
-    "unet": ("UNETLoader", "unet_name", "diffusion_models"),
-    "clip": ("CLIPLoader", "clip_name", "text_encoders"),
-    "vae": ("VAELoader", "vae_name", "vae"),
-    "lora": ("LoraLoaderModelOnly", "lora_name", "loras"),
-}
 NODES = {
     "stills": ["UNETLoader", "CLIPLoader", "VAELoader", "ModelSamplingAuraFlow", "EmptySD3LatentImage", "KSampler", "SaveImage"],
     "video": ["WanImageToVideo", "Wan22ImageToVideoLatent", "KSamplerAdvanced", "ModelSamplingSD3", "CreateVideo", "SaveVideo", "LoadImage"],
@@ -220,25 +199,14 @@ def cmd_train(args):
 
 # ---- check -------------------------------------------------------------------------------------
 
-def stage_files(cfg):
-    """{stage: [(loader kind, file name)]} for the stills, every video profile and the trainer."""
-    m = cfg["model"]
-    out = {"stills": [("unet", m["unet"]), ("clip", m["clip"]), ("vae", m["vae"])]}
-    for name in (cfg.get("video") or {}).get("profiles") or {}:
-        p = video.profile_of(cfg, name)
-        files = [("clip", p["clip"]), ("vae", p["vae"])]
-        files += [("unet", p[k]) for k in ("unet", "unet_high", "unet_low") if p.get(k)]
-        files += [("lora", p[k]) for k in ("lora_high", "lora_low") if p.get(k)]
-        out[f"video {name}"] = files
-    train_unet = ((cfg.get("lora") or {}).get("train") or {}).get("unet")
-    if train_unet:
-        out["train"] = [("unet", train_unet), ("clip", m["clip"]), ("vae", m["vae"])]
-    return out
-
-
 def missing_files(files, have):
     """The (kind, file) pairs ComfyUI does not list. have maps a loader kind to its installed names."""
     return [(kind, name) for kind, name in files if name not in (have.get(kind) or [])]
+
+
+def cmd_app(args):
+    from . import app
+    app.serve(port=args.port, open_browser=not args.no_browser)
 
 
 def cmd_check(args):
@@ -268,10 +236,11 @@ def cmd_check(args):
             print(f"  this ComfyUI has no node {node}: update ComfyUI")
         for kind, name in gone:
             print(f"  missing models/{LOADERS[kind][2]}/{name}")
-            if name in SOURCES:
-                print(f"    {SOURCES[name]}")
+            if source_url(name):
+                print(f"    {source_url(name)}")
     if not ok:
-        print("Download the missing files into the folders shown (under ComfyUI's models folder), then run check again.")
+        print("Download the missing files into the folders shown (under ComfyUI's models folder), then run check again;")
+        print("or open the ComfyAvatar page (python avatar.py app), where Models downloads them for you.")
 
 
 # ---- command line ------------------------------------------------------------------------------
@@ -327,6 +296,11 @@ def main(argv=None):
     p.add_argument("--replace", action="store_true", help="overwrite a LoRA of this name that is already installed")
 
     command("check", cmd_check, "say which model files each stage still needs", server=True)
+
+    p = sub.add_parser("app", help="open the setup and control page in the browser")
+    p.add_argument("--port", type=int, default=8190, help="the port of the page (default 8190)")
+    p.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    p.set_defaults(fn=cmd_app)
 
     args = ap.parse_args(argv)
     try:

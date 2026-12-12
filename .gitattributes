@@ -1,0 +1,3 @@
+# Windows needs the launcher with CRLF line ends: keep its bytes exactly as committed.
+*.bat -text
+*.sh text eol=lf

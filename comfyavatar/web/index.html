@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComfyAvatar</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #fff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e2e2e7;
+    --accent: #5b4bdb; --accent-ink: #fff; --accent-soft: #eeebff;
+    --ok: #1f8a4c; --ok-soft: #e6f5ec; --warn: #a35d00; --warn-soft: #fff4e0; --bad: #c62828; --bad-soft: #fdecec;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416; --card: #1e1e22; --ink: #f2f2f5; --muted: #a0a0aa; --line: #34343c;
+      --accent: #8b7dff; --accent-ink: #141416; --accent-soft: #2a2550;
+      --ok: #5fd08f; --ok-soft: #173325; --warn: #f0b45a; --warn-soft: #3a2a10; --bad: #ff7b7b; --bad-soft: #3d1a1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header .tabs { display: flex; gap: 4px; margin-left: 24px; }
+  header .tabs button { background: none; color: var(--muted); border: 0; padding: 8px 14px; border-radius: 10px; font-weight: 600; }
+  header .tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+  header .spacer { flex: 1; }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 20px 80px; }
+  h2 { font-size: 24px; margin: 0 0 6px; }
+  h3 { font-size: 17px; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  button, .button { font: inherit; font-weight: 600; border-radius: 10px; padding: 9px 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  input[type=text], input[type=number], select { font: inherit; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  input[type=text] { width: 100%; }
+  input[type=number] { width: 84px; }
+  label.choice { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; }
+  label.choice input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .badge.ok, .badge.rec, .badge.warn { border-color: transparent; }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.rec { background: var(--accent-soft); color: var(--accent); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .note { border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+  .note.warn { background: var(--warn-soft); color: var(--warn); }
+  .note.bad { background: var(--bad-soft); color: var(--bad); }
+  .note.ok { background: var(--ok-soft); color: var(--ok); }
+  .steps-dots { display: flex; gap: 8px; margin-bottom: 22px; }
+  .steps-dots span { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .steps-dots span.on { background: var(--accent); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .fact { background: var(--bg); border-radius: 12px; padding: 12px 14px; }
+  .fact b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chips button { padding: 5px 12px; font-weight: 500; font-size: 13px; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .job-step { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .job-step:first-child { border-top: 0; }
+  .icon { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; margin-top: 1px; }
+  .icon.waiting { border: 2px solid var(--line); }
+  .icon.done { background: var(--ok); color: var(--card); }
+  .icon.failed { background: var(--bad); color: var(--card); }
+  .icon.running { border: 3px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  pre.log { background: #111114; color: #d9d9de; border-radius: 10px; padding: 12px; max-height: 340px; overflow: auto; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+  details summary { cursor: pointer; color: var(--muted); font-weight: 600; margin-top: 10px; }
+  .banner { display: flex; gap: 12px; align-items: center; background: var(--accent-soft); color: var(--ink); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; }
+  .sheets { display: flex; gap: 10px; overflow-x: auto; margin-top: 12px; }
+  .sheets a img { height: 170px; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  video { width: 100%; max-height: 420px; border-radius: 10px; background: #000; margin-top: 12px; }
+  .field { display: flex; align-items: center; gap: 8px; }
+  .hidden { display: none !important; }
+  .center { text-align: center; padding: 60px 0; color: var(--muted); }
+  .spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -4px; margin-right: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ComfyAvatar</h1>
+  <nav class="tabs hidden" id="tabs" role="tablist">
+    <button role="tab" data-tab="create" aria-selected="true">Create</button>
+    <button role="tab" data-tab="models" aria-selected="false">Models</button>
+    <button role="tab" data-tab="settings" aria-selected="false">Setup</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="muted small" id="header-note"></span>
+</header>
+<main id="main"><div class="center"><span class="spinner"></span>Loading…</div></main>
+
+<script>
+const TOKEN = "__TOKEN__";
+let S = null;            // the last /api/state
+let view = "loading";    // wizard | job | panel
+let tab = "create";
+let wiz = { step: 0, mode: "new", path: "", inspect: null, packs: null, chosen: null, shortcuts: true };
+let job = { since: 0, log: [], last: null, poll: null, retry: null };
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const gb = b => b == null ? "?" : (b >= 1e9 ? (b / 1024 ** 3).toFixed(1) + " GB" : (b / 1024 ** 2).toFixed(0) + " MB");
+const dur = s => { s = Math.round(s); if (s < 60) return s + " s"; if (s < 3600) return Math.round(s / 60) + " min"; return Math.floor(s / 3600) + " h " + Math.round(s % 3600 / 60) + " min"; };
+
+async function api(path, body) {
+  const opts = { headers: { "X-Token": TOKEN } };
+  if (body !== undefined) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({ error: "no answer" }));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+async function refresh() {
+  try { S = await api("/api/state"); }
+  catch (e) { $("#main").innerHTML = `<div class="note bad">ComfyAvatar is not answering (${esc(e.message)}). Is its window still open? Start it again with "Start ComfyAvatar".</div>`; return; }
+  if (view === "loading" && S.task && S.task.state === "running") { openJob(); return; }   // a job was already going
+  if (view === "loading") view = S.setup.ready ? "panel" : "wizard";
+  if (view === "job") return;
+  if (view === "wizard" && wiz.step > 0) return;   // do not redraw under the person's typing
+  render();
+  clearTimeout(refreshTimer);
+  if (!S.system) refreshTimer = setTimeout(refresh, 1500);                                  // still looking at the computer
+  else if (view === "panel" && S.task && S.task.state === "running") refreshTimer = setTimeout(refresh, 3000);  // keep the banner current
+}
+let refreshTimer = null;
+
+function render() {
+  $("#tabs").classList.toggle("hidden", view !== "panel");
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  $("#header-note").textContent = S && S.setup.version ? "ComfyUI " + S.setup.version : "";
+  if (view === "wizard") renderWizard();
+  else if (view === "job") renderJob();
+  else renderPanel();
+}
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+
+/* ---------------- setup wizard ---------------- */
+
+function dots(n) { return `<div class="steps-dots">${[0, 1, 2].map(i => `<span class="${i <= n ? "on" : ""}"></span>`).join("")}</div>`; }
+
+function systemFacts(sys) {
+  if (!sys) return `<div class="center"><span class="spinner"></span>Looking at your computer…</div>`;
+  const g = sys.gpu;
+  return `<div class="facts">
+    <div class="fact"><span class="muted small">Graphics card</span><b>${g ? esc(g.name) : "No NVIDIA card found"}</b>${g ? `<span class="small muted">${g.vram_gb} GB video memory</span>` : ""}</div>
+    <div class="fact"><span class="muted small">Memory</span><b>${sys.ram_gb ? sys.ram_gb.toFixed(0) + " GB" : "?"}</b></div>
+    <div class="fact"><span class="muted small">System</span><b>${esc(sys.os)}</b><span class="small muted">${esc(sys.arch)}</span></div>
+    <div class="fact"><span class="muted small">PyTorch build</span><b>${esc(sys.torch.label || "—")}</b></div>
+  </div>
+  ${sys.torch.blocker ? `<div class="note bad">${linkify(sys.torch.blocker)}</div>` : ""}
+  ${sys.torch.note ? `<div class="note warn">${linkify(sys.torch.note)}</div>` : ""}`;
+}
+
+function linkify(text) { return esc(text).replace(/https?:\/\/[^\s)]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`); }
+
+function renderWizard() {
+  const m = $("#main");
+  if (wiz.step === 0) {
+    m.innerHTML = `${dots(0)}<h2>Welcome</h2>
+      <p class="lead">This sets up everything ComfyAvatar needs: ComfyUI, its Python, and the AI models you pick. It takes a few clicks; the downloads then run by themselves.</p>
+      <div class="card"><h3>Your computer</h3><div style="margin-top:10px">${systemFacts(S.system)}</div></div>
+      <div class="actions"><button class="primary" id="next" ${!S.system || S.system.torch.blocker ? "disabled" : ""}>Next</button></div>`;
+    $("#next").onclick = () => { wiz.step = 1; if (!wiz.path) wiz.path = S.default_dir; renderWizard(); inspect(); };
+  } else if (wiz.step === 1) {
+    const drives = (S.system && S.system.drives) || [];
+    m.innerHTML = `${dots(1)}<h2>Where should ComfyUI go?</h2>
+      <p class="lead">ComfyUI is the program that runs the models. It and the models need a lot of room (about ${S.program_gb} GB plus the models), so pick a drive with space.</p>
+      <div class="card"><label class="choice"><input type="radio" name="mode" value="new" ${wiz.mode === "new" ? "checked" : ""}>
+        <div class="grow"><h3>Install ComfyUI for me <span class="badge rec">Recommended</span></h3>
+        <div class="muted small">A fresh ComfyUI, set up for your graphics card.</div></div></label>
+        ${wiz.mode === "new" ? `<div style="margin:12px 0 0 32px"><input type="text" id="path" value="${esc(wiz.path)}" aria-label="Folder for ComfyUI">
+          ${drives.length > 1 ? `<div class="chips">${drives.map(d => `<button data-drive="${esc(d.path)}">${esc(d.path.slice(0, 2))} · ${d.free_gb.toFixed(0)} GB free</button>`).join("")}</div>` : ""}
+          <div id="inspect"></div></div>` : ""}
+      </div>
+      <div class="card"><label class="choice"><input type="radio" name="mode" value="existing" ${wiz.mode === "existing" ? "checked" : ""}>
+        <div class="grow"><h3>I already have ComfyUI</h3>
+        <div class="muted small">Use a ComfyUI you installed yourself (a git install or the Windows portable build). Models it already has are not downloaded again.</div></div></label>
+        ${wiz.mode === "existing" ? `<div style="margin:12px 0 0 32px"><input type="text" id="path" value="${esc(wiz.path)}" placeholder="for example D:\\ComfyUI_windows_portable" aria-label="Your ComfyUI folder">
+          <div class="small muted" style="margin-top:6px">Paste the folder's address: in the file explorer, click the address bar of the folder and copy it.</div>
+          <div id="inspect"></div></div>` : ""}
+      </div>
+      <div class="actions"><button id="back">Back</button><button class="primary" id="next" disabled>Next</button></div>`;
+    document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = () => {
+      wiz.mode = r.value; wiz.path = r.value === "new" ? S.default_dir : ""; wiz.inspect = null; renderWizard(); inspect();
+    });
+    const p = $("#path");
+    if (p) { let t; p.oninput = () => { wiz.path = p.value; clearTimeout(t); t = setTimeout(inspect, 350); }; }
+    document.querySelectorAll("[data-drive]").forEach(b => b.onclick = () => {
+      const def = S.default_dir;
+      wiz.path = def.toUpperCase().startsWith(b.dataset.drive.toUpperCase()) ? def : b.dataset.drive + "ComfyUI";
+      renderWizard(); inspect();
+    });
+    $("#back").onclick = () => { wiz.step = 0; renderWizard(); };
+    $("#next").onclick = async () => { wiz.step = 2; await loadWizardPacks(); renderWizard(); };
+    showInspect();
+  } else if (wiz.step === 2) {
+    renderWizardPacks();
+  }
+}
+
+async function inspect() {
+  if (wiz.step !== 1) return;
+  if (!wiz.path.trim()) { wiz.inspect = null; showInspect(); return; }
+  try { wiz.inspect = await api("/api/inspect", { mode: wiz.mode, path: wiz.path }); }
+  catch (e) { wiz.inspect = { ok: false, message: e.message }; }
+  showInspect();
+}
+
+function showInspect() {
+  const box = $("#inspect"), next = $("#next");
+  if (!box) return;
+  const r = wiz.inspect;
+  next.disabled = !(r && r.ok);
+  if (!r) { box.innerHTML = ""; return; }
+  const free = r.free_bytes != null ? ` ${gb(r.free_bytes)} free on this drive.` : "";
+  box.innerHTML = `<div class="note ${r.ok ? "ok" : "bad"} small">${r.ok ? "✓ " : ""}${esc(r.message || (r.ok ? "Looks good." : ""))}${r.ok ? esc(free) : ""}</div>`;
+}
+
+async function loadWizardPacks() {
+  const data = await api("/api/packs?comfy_dir=" + encodeURIComponent(wiz.inspect.comfy_dir));
+  wiz.packs = data.packs;
+  if (!wiz.chosen) wiz.chosen = new Set(wiz.packs.filter(p => p.recommended || p.required).map(p => p.id));
+}
+
+function packCard(p, chosen, disabled) {
+  const installed = p.installed;
+  const size = installed ? "" : `<span class="muted small">${p.files.some(f => !f.exact) ? "about " : ""}${gb(p.missing_bytes)} to download</span>`;
+  return `<div class="card"><label class="choice">
+    <input type="checkbox" data-pack="${p.id}" ${installed || chosen.has(p.id) ? "checked" : ""} ${installed || p.required || disabled ? "disabled" : ""}>
+    <div class="grow"><h3>${esc(p.title)}
+      ${installed ? `<span class="badge ok">Installed</span>` : ""}
+      ${!installed && p.recommended && !p.required ? `<span class="badge rec">Recommended for your computer</span>` : ""}
+      ${p.required ? `<span class="badge">Needed</span>` : ""}</h3>
+      <div class="muted">${esc(p.about)}</div>${size}
+      ${p.warning && !installed ? `<div class="note warn small">${esc(p.warning)}</div>` : ""}
+      <details><summary class="small">Files</summary><ul class="small muted">${p.files.map(f =>
+        `<li>${esc(f.name)} <span>(${f.exact ? "" : "about "}${gb(f.size)}, models/${esc(f.folder)})</span>${f.installed ? " ✓" : f.partial ? ` – ${gb(f.partial)} already downloaded` : ""}</li>`).join("")}</ul></details>
+    </div></label></div>`;
+}
+
+function neededBytes(packs, chosen) {
+  const seen = new Set(); let total = 0;
+  for (const p of packs) if (chosen.has(p.id)) for (const f of p.files)
+    if (!f.installed && !seen.has(f.name)) { seen.add(f.name); total += Math.max(0, (f.size || 0) - (f.partial || 0)); }
+  return total;
+}
+
+function renderWizardPacks() {
+  const m = $("#main");
+  const need = neededBytes(wiz.packs, wiz.chosen) + (wiz.mode === "new" ? S.program_gb * 1024 ** 3 : 0);
+  const free = wiz.inspect.free_bytes;
+  const short = free != null && need > free;
+  m.innerHTML = `${dots(2)}<h2>Which models do you want?</h2>
+    <p class="lead">The models are the big part. Pick what you will use; you can add the others later under Models.</p>
+    ${S.system && !S.system.gpu ? `<div class="note warn">No NVIDIA graphics card was found, so these models will not run at a usable speed on this computer.</div>` : ""}
+    ${wiz.packs.map(p => packCard(p, wiz.chosen, false)).join("")}
+    <div class="card"><div class="row"><div class="grow"><b>Total: ${gb(need)}</b>
+      <span class="muted"> (${wiz.mode === "new" ? "ComfyUI and models" : "models"}) · ${free != null ? gb(free) + " free" : ""}</span></div></div>
+      ${short ? `<div class="note bad">Not enough room on this drive. Go back and pick another drive, or untick some models.</div>` : ""}
+      <label class="choice" style="margin-top:12px"><input type="checkbox" id="shortcuts" ${wiz.shortcuts ? "checked" : ""}>
+        <div>Put a ComfyAvatar shortcut on the desktop</div></label>
+    </div>
+    <div class="actions"><button id="back">Back</button><button class="primary" id="go" ${short ? "disabled" : ""}>Install</button></div>`;
+  document.querySelectorAll("[data-pack]").forEach(c => c.onchange = () => {
+    c.checked ? wiz.chosen.add(c.dataset.pack) : wiz.chosen.delete(c.dataset.pack); renderWizardPacks();
+  });
+  $("#shortcuts").onchange = e => wiz.shortcuts = e.target.checked;
+  $("#back").onclick = () => { wiz.step = 1; renderWizard(); };
+  $("#go").onclick = () => startJob("/api/setup", { mode: wiz.mode, path: wiz.path, packs: [...wiz.chosen], shortcuts: wiz.shortcuts });
+}
+
+/* ---------------- a running job ---------------- */
+
+async function startJob(path, body) {
+  try { await api(path, body); }
+  catch (e) { alert(e.message); return; }
+  job.retry = { path, body };
+  openJob(true);
+}
+
+function openJob(fresh) {
+  view = "job";
+  if (fresh) { job.since = 0; job.log = []; }
+  job.last = null;
+  render();
+  pollJob();
+}
+
+async function pollJob() {
+  clearTimeout(job.poll);
+  let data;
+  try { data = await api("/api/task?since=" + job.since); }
+  catch (e) { job.poll = setTimeout(pollJob, 3000); return; }
+  const t = data.task;
+  if (!t) { view = "panel"; refresh(); return; }
+  if (job.since === 0 && t.log_next > t.log.length) job.log = [];   // joined late: log starts mid-way
+  job.log.push(...t.log); job.since = t.log_next;
+  if (job.log.length > 3000) job.log.splice(0, job.log.length - 3000);
+  job.last = t;
+  if (view === "job") renderJob();
+  if (t.state === "running") job.poll = setTimeout(pollJob, 1000);
+  else { try { S = await api("/api/state"); } catch (e) {} if (view === "job") renderJob(); }
+}
+
+function stepHtml(s) {
+  const icon = { waiting: "", running: "", done: "✓", failed: "!", skipped: "–" }[s.state] ?? "";
+  let extra = "";
+  if (s.state === "running" && s.total) {
+    const pct = Math.min(100, 100 * s.done / s.total);
+    const eta = s.speed ? ` · ${(s.speed / 1024 ** 2).toFixed(1)} MB/s · ${dur((s.total - s.done) / s.speed)} left` : "";
+    extra = `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="small muted">${gb(s.done)} of ${gb(s.total)}${eta}</div>`;
+  } else if (s.state === "running" && s.done) {
+    extra = `<div class="small muted">${gb(s.done)}</div>`;
+  }
+  return `<div class="job-step"><span class="icon ${s.state}">${icon}</span>
+    <div class="grow"><div>${esc(s.label)}</div>${s.detail ? `<div class="small muted">${esc(s.detail)}</div>` : ""}${extra}</div></div>`;
+}
+
+function renderJob() {
+  const t = job.last, m = $("#main");
+  if (!t) { m.innerHTML = `<div class="center"><span class="spinner"></span>Starting…</div>`; return; }
+  const logBox = $("#log");
+  const open = $("#log-details") ? $("#log-details").open : t.kind === "command";
+  const atBottom = !logBox || logBox.scrollTop + logBox.clientHeight >= logBox.scrollHeight - 30;
+  const head = { running: `<span class="spinner"></span>${esc(t.title)}…`, done: `✓ ${esc(t.title)}: finished`,
+                 failed: `${esc(t.title)}: stopped with a problem`, cancelled: `${esc(t.title)}: stopped` }[t.state];
+  const warnings = (t.result && t.result.warnings) || [];
+  m.innerHTML = `<h2>${head}</h2><p class="lead">${t.state === "running" ? "You can leave this page open or come back to it; the work goes on while the ComfyAvatar window is open." : "Took " + dur(t.seconds) + "."}</p>
+    ${t.error ? `<div class="note bad">${linkify(t.error)}</div>` : ""}
+    ${t.result && t.result.hint ? `<div class="note warn"><b>What to do:</b> ${esc(t.result.hint)}</div>` : ""}
+    ${warnings.map(w => `<div class="note warn">${esc(w)}</div>`).join("")}
+    ${t.state === "done" && t.kind === "setup" && !warnings.length ? `<div class="note ok">All set. Next: open Create and make your first pictures.</div>` : ""}
+    <div class="card">${t.steps.map(stepHtml).join("")}</div>
+    <details id="log-details" ${open ? "open" : ""}><summary>Details</summary><pre class="log" id="log">${esc(job.log.join("\n"))}</pre></details>
+    <div class="actions">
+      ${t.state === "running" ? `<button id="leave">Back</button><button class="danger" id="stop">Stop</button>` : ""}
+      ${t.state !== "running" && job.retry && t.state !== "done" ? `<button id="retry">Try again</button>` : ""}
+      ${t.state !== "running" ? `<button class="primary" id="continue">${S && S.setup.ready ? "Continue" : "Back to setup"}</button>` : ""}
+    </div>`;
+  const box = $("#log");
+  if (atBottom) box.scrollTop = box.scrollHeight;
+  if ($("#stop")) $("#stop").onclick = async () => { if (confirm("Stop this job? Finished pictures and downloads are kept; starting it again carries on.")) await api("/api/stop", {}); };
+  if ($("#leave")) $("#leave").onclick = () => { view = S && S.setup.ready ? "panel" : "wizard"; wiz.step = 0; clearTimeout(job.poll); refresh(); };
+  if ($("#retry")) $("#retry").onclick = () => startJob(job.retry.path, job.retry.body);
+  if ($("#continue")) $("#continue").onclick = () => { view = S.setup.ready ? "panel" : "wizard"; if (view === "wizard") wiz.step = 0; render(); };
+}
+
+/* ---------------- control panel ---------------- */
+
+function runningBanner() {
+  const t = S.task;
+  if (!t || t.state !== "running") return "";
+  return `<div class="banner"><span class="spinner"></span><span class="grow">${esc(t.title)}…</span><button id="show-job">Show</button></div>`;
+}
+
+function renderPanel() {
+  const m = $("#main");
+  if (tab === "create") m.innerHTML = runningBanner() + renderCreate();
+  else if (tab === "models") m.innerHTML = runningBanner() + renderModels();
+  else m.innerHTML = runningBanner() + renderSettings();
+  if ($("#show-job")) $("#show-job").onclick = () => openJob(false);
+  wirePanel();
+}
+
+function missingStages() {
+  return (S.packs || []).filter(p => p.required && !p.installed);
+}
+
+function renderCreate() {
+  const missing = missingStages();
+  const sets = S.sets || [];
+  const profiles = (S.packs || []).filter(p => p.profile && p.installed).map(p => p.profile);
+  let html = `<h2>Create</h2><p class="lead">Each set is a photoset of the persona: a few looks, a different pose in every picture. Make the pictures first, then a video from them.</p>`;
+  if (missing.length) html += `<div class="note warn">The photo models are not downloaded yet. <button id="goto-models">Get them</button></div>`;
+  for (const s of sets) {
+    if (s.error) { html += `<div class="card"><h3>${esc(s.name)}</h3><div class="note bad">${esc(s.error)}</div></div>`; continue; }
+    html += `<div class="card" data-set="${esc(s.file)}">
+      <div class="row"><div class="grow"><h3>${esc(s.name)}</h3>
+        <div class="muted small">${s.pictures} of ${s.count} pictures made${s.clips ? ` · ${s.clips} video clips` : ""} · ${s.looks.length} look${s.looks.length === 1 ? "" : "s"}</div></div>
+        <button data-act="open">Open folder</button></div>
+      <ul class="small muted">${s.looks.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+      <div class="row" style="margin-top:8px">
+        <span class="field"><label class="small muted">Pictures</label><input type="number" min="1" max="500" value="${s.count}" data-in="count"></span>
+        <button class="primary" data-act="run" ${missing.length ? "disabled" : ""}>Make pictures</button>
+        <button data-act="plan">Preview the prompts</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <span class="field"><label class="small muted">Clips</label><input type="number" min="1" max="500" value="4" data-in="clips"></span>
+        ${profiles.length > 1 ? `<select data-in="profile" aria-label="Video model">${profiles.map(p => `<option ${p === S.setup.profile ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>` : ""}
+        <button data-act="video" ${!s.pictures || !profiles.length ? "disabled" : ""}>Make a video</button>
+        ${!profiles.length ? `<span class="small muted">Add a video model under Models first.</span>` : !s.pictures ? `<span class="small muted">Make the pictures first.</span>` : ""}
+      </div>
+      ${s.sheets.length ? `<div class="sheets">${s.sheets.map(f => { const u = fileUrl(s.name, f); return `<a href="${u}" target="_blank"><img src="${u}" alt="Contact sheet ${esc(f)}" loading="lazy"></a>`; }).join("")}</div>` : ""}
+      ${s.video ? `<video controls preload="metadata" src="${fileUrl(s.name, s.video)}"></video>` : ""}
+    </div>`;
+  }
+  const train = (S.packs || []).find(p => p.id === "train");
+  html += `<details class="card"><summary>Character LoRA (advanced)</summary>
+    <p class="small muted">A LoRA teaches ComfyUI the persona's face, so it holds across more kinds of pictures. 1: make the training pictures from finished sets. 2: open the folder and delete every picture whose face is off (keep 20 to 40). 3: train. Needs a 16 GB graphics card${train && !train.installed ? " and the training model from Models" : ""}.</p>
+    <div class="row"><span class="field"><label class="small muted">Name</label><input type="text" id="lora-name" value="example" style="width:160px"></span>
+      <label class="small"><input type="checkbox" id="lora-replace"> replace an earlier one</label></div>
+    <div class="small" style="margin:10px 0">${sets.filter(s => !s.error).map(s => `<label style="margin-right:14px"><input type="checkbox" data-lora-set="${esc(s.file)}" ${s.pictures ? "checked" : ""}> ${esc(s.name)}</label>`).join("")}</div>
+    <div class="row"><button data-lora="dataset">1. Make training pictures</button><button data-lora="open">2. Open their folder</button>
+      <button data-lora="train" ${train && !train.installed ? "disabled" : ""}>3. Train</button></div>
+  </details>`;
+  return html;
+}
+
+function fileUrl(set, f) { return `/api/file?set=${encodeURIComponent(set)}&f=${encodeURIComponent(f)}&t=${encodeURIComponent(TOKEN)}`; }
+
+function renderModels() {
+  const packs = S.packs || [];
+  for (const p of packs) if (p.required && !p.installed) panelChosen.add(p.id);
+  const chosen = panelChosen;
+  const need = neededBytes(packs, chosen);
+  return `<h2>Models</h2><p class="lead">Tick what you want and download it. Stopped downloads carry on where they left off.</p>
+    ${S.packs_problem ? `<div class="note bad">${esc(S.packs_problem)}</div>` : ""}
+    ${packs.map(p => packCard(p, chosen, false)).join("")}
+    <div class="actions"><span class="muted grow">${need ? "To download: " + gb(need) : ""}</span>
+      <button data-open="models">Open the models folder</button>
+      <button class="primary" id="download" ${need ? "" : "disabled"}>Download</button></div>`;
+}
+let panelChosen = new Set();
+
+function renderSettings() {
+  const st = S.setup, sys = S.system;
+  return `<h2>Setup</h2><p class="lead">Where things are, and checks for when something does not work.</p>
+    <div class="card"><h3>ComfyUI</h3>
+      <div class="small" style="margin-top:8px">Folder: <code>${esc(st.comfy_dir)}</code><br>Version: ${esc(st.version || "?")}<br>Python: <code>${esc(st.python)}</code><br>Pictures and videos: <code>${esc(st.output_dir)}</code></div>
+      <div class="row" style="margin-top:12px">
+        <button id="check">Check the setup</button>
+        ${st.ours ? `<button id="update">Update ComfyUI</button>` : ""}
+        <button data-open="comfy">Open ComfyUI folder</button><button data-open="output">Open pictures folder</button><button data-open="app">Open ComfyAvatar folder</button>
+      </div>
+      <p class="small muted">Check the setup starts ComfyUI once and reports, stage by stage, what is ready.${st.ours ? " Update ComfyUI fetches the latest ComfyUI and PyTorch; your models and pictures stay." : ""}</p>
+    </div>
+    <div class="card"><h3>Your computer</h3><div style="margin-top:10px">${systemFacts(sys)}</div></div>
+    <div class="card"><h3>Start over</h3><p class="small muted">To point ComfyAvatar at another ComfyUI, run the setup again. Nothing is deleted.</p>
+      <button id="rerun">Run the setup again</button></div>`;
+}
+
+function wirePanel() {
+  const go = $("#goto-models"); if (go) go.onclick = () => { tab = "models"; render(); };
+  document.querySelectorAll("[data-set]").forEach(card => {
+    const set = card.dataset.set;
+    const val = k => { const el = card.querySelector(`[data-in="${k}"]`); return el ? el.value : undefined; };
+    card.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+      const act = b.dataset.act;
+      if (act === "open") return api("/api/open", { what: "set", set }).catch(e => alert(e.message));
+      const body = { action: act, set };
+      if (act === "run" || act === "plan") body.count = val("count");
+      if (act === "video") { body.clips = val("clips"); body.profile = val("profile"); }
+      startJob("/api/command", body);
+    });
+  });
+  document.querySelectorAll("[data-lora]").forEach(b => b.onclick = () => {
+    const name = $("#lora-name").value.trim(), replace = $("#lora-replace").checked;
+    if (b.dataset.lora === "open") return api("/api/open", { what: "dataset", name }).catch(e => alert(e.message));
+    const sets = [...document.querySelectorAll("[data-lora-set]")].filter(c => c.checked).map(c => c.dataset.loraSet);
+    startJob("/api/command", b.dataset.lora === "dataset" ? { action: "dataset", name, sets, replace } : { action: "train", name, replace });
+  });
+  document.querySelectorAll("[data-pack]").forEach(c => c.onchange = () => {
+    c.checked ? panelChosen.add(c.dataset.pack) : panelChosen.delete(c.dataset.pack); render();
+  });
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => api("/api/open", { what: b.dataset.open }).catch(e => alert(e.message)));
+  const dl = $("#download"); if (dl) dl.onclick = () => startJob("/api/download", { packs: [...panelChosen] });
+  const ck = $("#check"); if (ck) ck.onclick = () => startJob("/api/command", { action: "check" });
+  const up = $("#update"); if (up) up.onclick = () => { if (confirm("Update ComfyUI to its latest version? Your models and pictures stay.")) startJob("/api/update", {}); };
+  const rr = $("#rerun"); if (rr) rr.onclick = () => { view = "wizard"; wiz = { step: 0, mode: "new", path: "", inspect: null, packs: null, chosen: null, shortcuts: false }; render(); };
+}
+
+refresh();
+</script>
+</body>
+</html>

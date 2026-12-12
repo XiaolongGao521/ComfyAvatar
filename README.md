@@ -10,9 +10,47 @@ One fictional adult persona, taken through three stages in ComfyUI:
 It uses only nodes that ship with ComfyUI (no custom nodes). It was built on an RTX 3060 Laptop (6 GB) and
 is meant to run on an RTX 4060 Ti 16 GB. Read "What has been run, and what has not" before a long job.
 
-## Use
+## Install (no technical knowledge needed)
 
-Run it with ComfyUI's own Python: it has Pillow (contact sheets, datasets) and PyAV (joining clips).
+**Windows** (with an NVIDIA graphics card):
+
+1. Download [`ComfyAvatar-Setup.bat`](installer/ComfyAvatar-Setup.bat) (on its page, the download button) and
+   double-click it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+   It puts ComfyAvatar in `C:\Users\<you>\ComfyAvatar` and starts it.
+
+   *Or:* on GitHub choose **Code → Download ZIP**, unzip it where you like, and double-click
+   **`Start ComfyAvatar.bat`** in the folder.
+2. A page opens in the browser and walks through the setup:
+   - **Your computer**: it finds the graphics card, its memory and the right PyTorch build.
+   - **Where ComfyUI goes**: a new ComfyUI (recommended; pick a drive with room), or one you already have
+     (a git install or the Windows portable build).
+   - **Which models**: tick boxes with their download sizes; the ones that suit the graphics card are ticked.
+   - **Install**: ComfyUI, its Python and PyTorch, then the models, each with a progress bar. At the end
+     ComfyUI is started once to check every stage.
+3. After that the same page is the control panel: **Create** makes the pictures and videos of each set,
+   **Models** adds models later, **Setup** checks or updates ComfyUI. Start it again any time from the
+   **ComfyAvatar** shortcut on the desktop (or `Start ComfyAvatar.bat`). Keep its black window open while
+   you use it; close it to quit.
+
+**Linux and macOS:** unzip, then run `./start.sh` in a terminal. (macOS has not been tried, and these
+models want an NVIDIA card.)
+
+Good to know:
+
+- Everything stays in two folders: the ComfyAvatar folder (with its own Python in `.tools`) and the ComfyUI
+  folder you picked. Nothing else on the computer is changed. To remove it all, delete both folders and the
+  shortcut.
+- Downloads that are stopped (closed window, lost connection) carry on where they left off the next time.
+  Each model file is checked against the checksum Hugging Face publishes.
+- The first setup needs roughly 9 GB for ComfyUI and its Python, plus the models: about 11 GB for photos,
+  17 GB (lighter) or 35 GB (best) for video, 11.5 GB for LoRA training.
+- If Hugging Face is slow or blocked where you are, start ComfyAvatar with `HF_ENDPOINT` set to a mirror
+  (for example `set HF_ENDPOINT=https://hf-mirror.com` before running `Start ComfyAvatar.bat`).
+
+## Use from the command line
+
+Everything the page does is also a command. Run it with ComfyUI's own Python: it has Pillow (contact
+sheets, datasets) and PyAV (joining clips).
 
 ```
 python avatar.py check                                   which model files each stage still needs
@@ -21,6 +59,7 @@ python avatar.py run     sets/knit-living-room.json      make the pictures and t
 python avatar.py video   sets/knit-living-room.json --clips 8
 python avatar.py dataset example sets/knit-living-room.json sets/day-out.json
 python avatar.py train   example
+python avatar.py app                                     the setup and control page (what Start ComfyAvatar opens)
 ```
 
 Every command that generates starts ComfyUI if none answers on the configured port and stops it again
@@ -30,7 +69,9 @@ afterwards. Run the same command again after an interruption: finished pictures 
 Everything a set produces lands in `<ComfyUI>/output/sets/<set name>/`:
 `*.png`, `sheet-*.jpg`, `manifest.json`, `clips/*.mp4`, `<set name>.mp4`, `video.json`.
 
-## Setting up on another machine
+## Setting up by hand
+
+The setup page does all of this; these are the steps for doing it yourself.
 
 1. **ComfyUI 0.46 or later.** Update an older install first.
 2. **Tell ComfyAvatar where ComfyUI is.** Leave `config.json` alone and write a `config.local.json` beside
@@ -174,8 +215,10 @@ The shipped lists are fashion and swimwear, nothing explicit.
 | File | What it holds |
 |---|---|
 | `avatar.py`, `comfyavatar/` | the tool: `core.py` (rules, files, ComfyUI client), `stills.py`, `video.py`, `lora.py`, `cli.py` |
+| `comfyavatar/app.py`, `web/index.html` | the setup and control page; `install.py` (the computer, installing ComfyUI), `models.py` (model packs and downloads), `tasks.py` (running one job) |
+| `Start ComfyAvatar.bat`, `start.sh`, `installer/` | the one-click start: `bootstrap.ps1` fetches uv and a Python into `.tools`, then opens the page; `ComfyAvatar-Setup.bat` downloads ComfyAvatar first |
 | `config.json` | where ComfyUI is, the picture size, the model files and settings of all three stages |
-| `config.local.json` | this machine's own values, laid over `config.json`; not in git |
+| `config.local.json` | this machine's own values, laid over `config.json`; not in git (the setup page writes it) |
 | `personas/*.json` | one persona: `fictional`, `age`, `face`, `lips`, `body`, `trigger`, and `lora` once trained |
 | `library.json` | the style line, the poses that work anywhere, places with their own poses, and each pose's motion |
 | `sets/*.json` | one set: persona, picture count, seed, and its looks (outfit + place) |
@@ -194,6 +237,18 @@ Run on the 6 GB laptop (2026-12-02):
 - LoRA: the dataset export, on a real set. The training job loaded that dataset, encoded the pictures and
   captions and set up the model, then ran out of memory at the first training step: a 6 GB card cannot
   hold this model for training (5.86 GB were in use), even with 128x192 pictures. No LoRA has been trained.
+
+Run for the one-click setup (2026-12-12, Linux container, no graphics card):
+
+- `start.sh` from a fresh copy: it fetched uv and Python 3.12, opened the page, and the wizard (driven by a
+  headless browser) installed ComfyUI 0.48 with PyTorch from PyPI, downloaded the photo and lighter video
+  packs (resuming one download after a cut connection, checking every checksum), wrote `config.local.json`
+  and a menu shortcut, and started ComfyUI, which reported both stages ready. Hugging Face and the ComfyUI
+  download could not be reached from there, so a local server stood in for both, with the same answers.
+- The control page: preview, stopping a picture job (ComfyUI stopped with it), and a failed job.
+- Windows: `bootstrap.ps1` and the setup file's download step ran under PowerShell 7 on Linux (uv's zip
+  fetched, checked and unpacked). Not run on Windows itself yet: the PyTorch CUDA build, the shortcuts, and
+  the batch files.
 
 Not run anywhere yet:
 

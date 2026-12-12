@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 # this machine's own paths and settings, laid over config.json
 config.local.json
+# uv, ComfyAvatar's Python and downloads (made by the start scripts)
+.tools/
+# a ComfyUI that the setup page installs next to this folder
+/ComfyUI/

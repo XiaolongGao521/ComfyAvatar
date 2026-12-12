@@ -287,6 +287,16 @@ def submit(url, graph):
         raise SetError(f"ComfyUI refused the job ({e.code}):{refusal_text(e.read().decode(errors='replace'))}")
 
 
+def failure_text(messages):
+    """What went wrong in a job, from ComfyUI's status messages: the node and its error."""
+    for message in reversed(messages or []):
+        if isinstance(message, list) and len(message) == 2 and message[0] == "execution_error" and isinstance(message[1], dict):
+            data = message[1]
+            text = str(data.get("exception_message") or data.get("exception_type") or "an error").strip()
+            return f"{data.get('node_type') or 'a node'} stopped: {text}"[:2000]
+    return json.dumps((messages or [])[-2:], ensure_ascii=False)[:2000]
+
+
 def wait_prompt(url, prompt_id, tick=None, poll=2, problem=None):
     """Wait until ComfyUI has finished a job. tick() is called on every poll, and once more at the end.
     problem() returns an error ComfyUI logged since the job began, or None: after some errors (running
@@ -307,7 +317,7 @@ def wait_prompt(url, prompt_id, tick=None, poll=2, problem=None):
         if prompt_id in hist:
             status = hist[prompt_id].get("status", {})
             if status.get("status_str") != "success":
-                raise SetError("job failed: " + json.dumps(status.get("messages", [])[-2:], ensure_ascii=False)[:2000])
+                raise SetError("job failed: " + failure_text(status.get("messages", [])))
             if tick:
                 tick()
             return hist[prompt_id]
