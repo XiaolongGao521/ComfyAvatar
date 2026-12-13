@@ -1,7 +1,7 @@
 {
   "name": "look-taiwanese",
   "persona": "personas/look-taiwanese.json",
-  "count": 8,
+  "count": 12,
   "seed": 7102,
   "looks": [
     {
@@ -54,6 +54,27 @@
         "bed-edge-sit",
         "stand-front",
         "closeup-front"
+      ]
+    },
+    {
+      "outfit": "a white cropped baby tee and a low-rise denim mini skirt",
+      "place": {
+        "text": "a Taipei street at night with blurred neon shop signs behind her",
+        "poses": [
+          {
+            "id": "flash-pout",
+            "shot": "Slightly high-angle photograph taken with a compact camera, her figure from head to knees,",
+            "action": "stands with one hand on her hip and her head tilted, giving a playful pout straight into the flash",
+            "motion": "She shifts slightly and smiles at the camera; the camera stays still."
+          }
+        ]
+      },
+      "style": "Y2K night flash photograph with a film look: direct on-camera flash, bright highlights on her skin against the darker street, a hard shadow behind her, film grain and a faint warm light leak.",
+      "pose_ids": [
+        "flash-pout",
+        "walk-toward",
+        "stand-front",
+        "closeup-laugh"
       ]
     }
   ]

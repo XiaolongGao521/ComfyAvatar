@@ -1,7 +1,7 @@
 {
   "name": "look-japanese",
   "persona": "personas/look-japanese.json",
-  "count": 8,
+  "count": 12,
   "seed": 7102,
   "looks": [
     {
@@ -53,6 +53,27 @@
         "bed-lean",
         "bed-edge-sit",
         "stand-front",
+        "closeup-front"
+      ]
+    },
+    {
+      "outfit": "a pastel pink frilled bikini",
+      "place": {
+        "text": "a traditional Japanese inn room with tatami mats and paper shoji screens",
+        "poses": [
+          {
+            "id": "tatami-sit",
+            "shot": "Eye-level full-body photograph,",
+            "action": "sits on the tatami with her legs folded to one side, leaning on one hand, looking at the camera with a gentle, shy smile",
+            "motion": "She shifts slightly and smiles at the camera; the camera stays still."
+          }
+        ]
+      },
+      "style": "Japanese gravure photograph shot on film: soft daylight diffused through the shoji screens, bright, slightly overexposed and airy, gentle film grain, soft faded colors, natural skin.",
+      "pose_ids": [
+        "tatami-sit",
+        "kneel",
+        "look-down",
         "closeup-front"
       ]
     }

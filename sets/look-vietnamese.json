@@ -1,7 +1,7 @@
 {
   "name": "look-vietnamese",
   "persona": "personas/look-vietnamese.json",
-  "count": 8,
+  "count": 12,
   "seed": 7102,
   "looks": [
     {
@@ -53,6 +53,27 @@
         "bed-lean",
         "bed-edge-sit",
         "stand-front",
+        "closeup-front"
+      ]
+    },
+    {
+      "outfit": "a red silk áo yếm, the traditional Vietnamese halter bodice tied at the neck and back, with a flowing black silk skirt",
+      "place": {
+        "text": "a lotus pond at dawn with pink lotus flowers and soft morning mist",
+        "poses": [
+          {
+            "id": "lotus-hold",
+            "shot": "Medium-full photograph from the front,",
+            "action": "stands among the lotus leaves holding a pink lotus bloom near her chest, glancing down with a shy smile",
+            "motion": "She shifts slightly and smiles at the camera; the camera stays still."
+          }
+        ]
+      },
+      "style": "Vietnamese lotus-season photograph: soft golden dawn backlight through the mist, a glowing rim light on her hair and shoulders, gentle warm tones, dreamy and serene.",
+      "pose_ids": [
+        "lotus-hold",
+        "profile-gaze",
+        "look-down",
         "closeup-front"
       ]
     }

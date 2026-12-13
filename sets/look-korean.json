@@ -1,7 +1,7 @@
 {
   "name": "look-korean",
   "persona": "personas/look-korean.json",
-  "count": 8,
+  "count": 12,
   "seed": 7102,
   "looks": [
     {
@@ -53,6 +53,27 @@
         "bed-lean",
         "bed-edge-sit",
         "stand-front",
+        "closeup-front"
+      ]
+    },
+    {
+      "outfit": "a black sports bra and matching high-waisted bike shorts",
+      "place": {
+        "text": "a Korean body-profile photo studio with a seamless warm-grey backdrop",
+        "poses": [
+          {
+            "id": "studio-turn",
+            "shot": "Low-angle full-body studio photograph,",
+            "action": "stands with her weight on one leg, her body turned slightly to the side and one hand running through her hair, looking at the camera with a confident expression",
+            "motion": "She shifts slightly and smiles at the camera; the camera stays still."
+          }
+        ]
+      },
+      "style": "Korean body-profile studio photograph: one hard directional key light from the side sculpting her figure, a thin rim light outlining her silhouette against the backdrop, deep soft shadows, clean neutral colors, crisp detail.",
+      "pose_ids": [
+        "studio-turn",
+        "stretch-up",
+        "profile-gaze",
         "closeup-front"
       ]
     }

@@ -1,7 +1,7 @@
 {
   "name": "look-chinese-douyin",
   "persona": "personas/demo.json",
-  "count": 8,
+  "count": 12,
   "seed": 7102,
   "looks": [
     {
@@ -53,6 +53,27 @@
         "bed-lean",
         "bed-edge-sit",
         "stand-front",
+        "closeup-front"
+      ]
+    },
+    {
+      "outfit": "a white satin slip dress with thin straps",
+      "place": {
+        "text": "a minimal bright apartment beside a large window with sheer white curtains",
+        "poses": [
+          {
+            "id": "windowsill-backlit",
+            "shot": "Three-quarter photograph taken from slightly above,",
+            "action": "sits sideways on a wide windowsill with her knees drawn up and one hand resting on her collarbone, looking back at the camera with a soft smile",
+            "motion": "She shifts slightly and smiles at the camera; the camera stays still."
+          }
+        ]
+      },
+      "style": "Dreamy Xiaohongshu-style photograph: soft side-backlight from the window outlining her hair and shoulders, a gentle fill light on her face, airy pale cream tones, a soft hazy glow.",
+      "pose_ids": [
+        "windowsill-backlit",
+        "profile-gaze",
+        "look-down",
         "closeup-front"
       ]
     }

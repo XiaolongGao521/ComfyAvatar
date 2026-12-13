@@ -298,10 +298,10 @@ The shipped lists are fashion and swimwear, nothing explicit.
 | `comfyavatar/install.py` | the packs, the checked and resumable downloads, `config.local.json` |
 | `runtime/`, `ComfyUI/` | what the installer puts here (uv, Python and its cache; ComfyUI with its `.venv`); not in git |
 | `sets/first-picture.json`, `personas/demo.json` | the menu's test picture: one picture of its own persona, in a pose the set defines itself |
-| `sets/look-*.json`, `personas/look-*.json` | five popular online looks on the test persona's body and sliders, eight pictures each in the same black bikini, four on the beach and four in a hotel bedroom (one of them kneeling on the bed, bent forward on her hands): Chinese Douyin (`demo.json` itself), Korean, Japanese, Taiwanese and Vietnamese; "Make a photoset" in the menu lists them |
+| `sets/look-*.json`, `personas/look-*.json` | five popular online looks on the test persona's body and sliders, twelve pictures each: four on the beach and four in a hotel bedroom in the same black bikini (one kneeling on the bed, bent forward on her hands), then four in that country's popular glamour-photo style (its own outfit, place, angle and lighting): Chinese Douyin (`demo.json` itself), Korean, Japanese, Taiwanese and Vietnamese; "Make a photoset" in the menu lists them |
 | `personas/*.json` | one persona: `fictional`, `age`, `face`, `lips`, `body`, `trigger`, `lora` once trained, `body_first` (the figure ahead of the face in the prompt) and `body_loras` (LoRAs for the figure) |
 | `library.json` | the style line, the poses that work anywhere, places with their own poses, and each pose's motion |
-| `sets/*.json` | one set: persona, picture count, seed, and its looks (outfit + place) |
+| `sets/*.json` | one set: persona, picture count, seed, and its looks (outfit + place, and optionally a `style` line for that look's lighting and film look in place of the library's) |
 | `studio.py`, `comfyavatar/studio/` | the account pipeline: `workspace.py` (folders, account rules, kill switch), `lint.py`, `templates.py`, `batches.py`, `graphs.py`, `scheduler.py`, `filters.py`, `review.py`, `package.py`, `voice.py`, `metrics.py`, `cli.py` |
 | `studio/` | the pipeline folder: `studio.yaml`, `accounts/<slug>/config.yaml` and `templates/`; its output folders are not in git |
 | `tests/` | `python -m unittest discover -s tests -t .` (with ComfyUI's Python) |
@@ -361,6 +361,18 @@ The installer, run on the same laptop on 2026-12-12 (driver 610.74), into a copy
   over the pictures of this pose before using them. Three of every four leaned forward as asked; seed
   7106 sat back on her hands instead. The bedroom look's other poses in the shipped sets (sitting on the
   edge of the bed, standing, a close-up) have not been run with the sliders yet.
+- Trend looks (2026-12-13): each look in its country's popular glamour-photo style,
+  four pictures each with the three sliders: a white satin slip on a windowsill in soft window
+  backlight (Chinese, the Xiaohongshu "pure yet alluring" style), a sports set in a body-profile
+  studio (Korean), a frilled bikini on tatami in a ryokan, gravure on film (Japanese), a crop tee and
+  denim mini under direct flash on a street at night (Taiwanese), and a red silk áo yếm by a lotus
+  pond at dawn (Vietnamese). All 20 stayed dressed and the five looks read clearly apart. Not as asked:
+  the studio light came out soft rather than hard, the yếm came out closer to a high-neck satin
+  halter, and only one of four held the lotus. Each look set now has this as its third look: the
+  tested pose (picture 10, seed 7112, same prompt) and three library poses in that setting that have
+  not been run yet. A set or persona with letters the Windows console
+  cannot show (such as "áo yếm") used to stop `avatar.py` with UnicodeEncodeError; they now print
+  as "?".
 - The `figure` pack (2026-12-13): with the three sliders taken out of the test copy's ComfyUI,
   `python -m comfyavatar.install get figure` downloaded the bust and hip sliders from Civitai and took the
   waist slider from the Downloads folder, where it had been saved from the browser; all three checksums

@@ -93,8 +93,10 @@ def plan_jobs(spec, library, allow_repeats=False):
         if not outfit:
             raise SetError("a look needs an outfit")
         place = resolve_place(look, library)
+        look_style = str(look.get("style") or style)  # a look may bring its own lighting and film look
         check_text("outfit", outfit)
         check_text("place", place["text"])
+        check_text("style", look_style)
         poses = list(library.get("poses", [])) + list(place.get("poses", []))
         only = look.get("pose_ids")
         if only:
@@ -121,7 +123,7 @@ def plan_jobs(spec, library, allow_repeats=False):
                 "outfit": outfit,
                 "place": place.get("id") or place["text"][:40],
                 "seed": seed + idx,
-                "prompt": build_prompt(persona, outfit, place["text"], pose, style),
+                "prompt": build_prompt(persona, outfit, place["text"], pose, look_style),
                 # What the later stages need: the caption parts for training, the motion for video.
                 "shot": pose["shot"].strip(),
                 "action": pose["action"].strip(),

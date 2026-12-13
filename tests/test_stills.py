@@ -4,6 +4,9 @@ import contextlib
 import copy
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -103,6 +106,16 @@ class Planning(unittest.TestCase):
             self.assertTrue(any(j["prompt"].startswith(s) for s in shots), j["prompt"][:80])
             self.assertIn("She wears a white knit dress and ", j["prompt"])
             self.assertTrue(j["prompt"].endswith(LIBRARY["style"]))
+
+    def test_a_look_can_bring_its_own_style(self):
+        flash = "Night flash photograph with a film look."
+        looks = [{"outfit": "a white knit dress", "place": "living-room"},
+                 {"outfit": "a denim mini skirt", "place": "cafe", "style": flash}]
+        jobs, _ = stills.plan_jobs(spec(count=4, looks=looks), LIBRARY)
+        self.assertEqual([j["prompt"].endswith(flash) for j in jobs], [False, False, True, True])
+        self.assertTrue(all(j["prompt"].endswith(LIBRARY["style"]) for j in jobs[:2]))
+        with self.assertRaises(core.SetError):  # a style line passes the same word check as the rest
+            stills.plan_jobs(spec(count=2, looks=[dict(looks[1], style="Photograph of a schoolgirl.")]), LIBRARY)
 
     def test_same_seed_same_plan_other_seed_other_order(self):
         a, _ = stills.plan_jobs(spec(count=12, seed=5), LIBRARY)
@@ -374,6 +387,20 @@ class ConfigAndShippedFiles(unittest.TestCase):
         self.assertEqual(core.server_command(dict(cfg, comfy_args=["--disable-dynamic-vram"]))[-1], "--disable-dynamic-vram")
         with self.assertRaises(core.SetError):
             core.server_command(dict(cfg, comfy_args="--lowvram"))
+
+    def test_a_word_the_console_cannot_show_does_not_stop_the_tool(self):
+        """On a Windows console (cp1252) "áo yếm" used to raise UnicodeEncodeError and stop avatar.py."""
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "accents.json"
+            path.write_text(json.dumps({
+                "persona": "personas/demo.json", "count": 1, "seed": 1,
+                "looks": [{"outfit": "a red silk áo yếm with a black silk skirt", "place": "beach"}],
+            }, ensure_ascii=False), encoding="utf-8")
+            env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
+            done = subprocess.run([sys.executable, str(ROOT / "avatar.py"), "plan", str(path)], cwd=ROOT, env=env,
+                                  capture_output=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr.decode("cp1252", "replace")[-500:])
+        self.assertIn("a red silk ".encode() + "áo y?m".encode("cp1252"), done.stdout)
 
     def test_every_shipped_set_plans_cleanly(self):
         """Each set gives its count of distinct poses without --allow-repeats (the menu does not pass it),
