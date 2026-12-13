@@ -318,6 +318,13 @@ class GraphAndResume(unittest.TestCase):
 class Jobs(unittest.TestCase):
     """Waiting on a ComfyUI job, with the server's answers faked."""
 
+    def test_comfyui_errors_read_as_the_node_and_its_message(self):
+        messages = [["execution_start", {}], ["execution_error", {"node_type": "VAELoader",
+                                                                  "exception_message": "Error while deserializing header: header too large\n",
+                                                                  "traceback": ["long"]}]]
+        self.assertEqual(core.failure_text(messages), "VAELoader stopped: Error while deserializing header: header too large")
+        self.assertIn("execution_interrupted", core.failure_text([["execution_interrupted", {}]]))
+
     def wait(self, answers, problem=None):
         answers = iter(answers)
         with mock.patch.object(core, "call", lambda url, path, **kw: next(answers)):

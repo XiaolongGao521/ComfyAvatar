@@ -1,0 +1,10 @@
+{
+  "name": "swimwear",
+  "persona": "personas/example.json",
+  "count": 12,
+  "seed": 5000,
+  "looks": [
+    {"outfit": "a tiny black string micro bikini: a low-cut triangle top with thin straps and minimal bottoms with high-cut sides and thin side ties", "place": "rooftop-pool"},
+    {"outfit": "a white high-cut one-piece swimsuit with a deep plunging neckline, open sides and a low open back", "place": "beach"}
+  ]
+}
