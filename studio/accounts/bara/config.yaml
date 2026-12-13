@@ -1,0 +1,14 @@
+# Account 3: gay bara images (playbook: "3. Gay bara images"). Pilot account, week 1.
+# This is the playbook's own example config, with the model stack filled in.
+slug: bara
+kind: set
+look: illustrated
+platforms: [subscribestar, x]
+cadence: {sets_per_week: 2, previews_per_day: 2}
+quota: {stills_per_day: 250, clips_per_day: 0}   # clips stay at 0 until the 16 GB card runs video
+models: {base: anima-turbo, loras: []}
+characters: original_only        # no fan or copyrighted characters
+age_rule: adult_appearance_only
+labels: {x: "AI-generated", subscribestar: "AI-generated"}
+posting_windows: ["19:00-23:00 America/New_York"]
+approval_required: true          # never false

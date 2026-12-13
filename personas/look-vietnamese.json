@@ -1,0 +1,23 @@
+{
+  "name": "look-vietnamese",
+  "fictional": true,
+  "age": 28,
+  "body_first": true,
+  "face": "Vietnamese woman from Ho Chi Minh City with the popular look of a Vietnamese TikTok beauty influencer: a slim oval face with high cheekbones, large almond-shaped double-lidded eyes with a sleek winged liner, thick, softly arched dark brows, a straight nose, a small beauty mark on her chin, a mature, confident adult look, and very long, sleek, straight black hair falling to her waist with a middle part",
+  "lips": "full lips with a warm terracotta-red lipstick and a satin finish",
+  "body": "smooth, fair skin with a warm golden undertone and a soft glow, an exaggerated, almost unreal adult hourglass figure on a thin, fine-boned frame: very large, heavy, round breasts, an extremely tiny, cinched waist, very wide hips and a big, round bottom, while her shoulders are narrow, her arms thin, her stomach flat and her calves slim",
+  "body_loras": [
+    {
+      "file": "adazwsr_v1_110.safetensors",
+      "strength": -1.5
+    },
+    {
+      "file": "bust_slider.safetensors",
+      "strength": 2.0
+    },
+    {
+      "file": "Z-Hip-Slider.safetensors",
+      "strength": 1.5
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+# Settings every account of the pipeline shares. Each account's own file is accounts/<slug>/config.yaml.
+
+reviewer: ""                # who approves batches; empty = the signed-in user of this PC
+
+scheduler:
+  slice: 8                  # pictures made in one turn before the next account is served
+  night: "22:00-07:00"      # video and LoRA training run only inside this window (this PC's time)
+  max_gpu_temp: 85          # the worker waits when the GPU reaches this many degrees C
+  resume_gpu_temp: 72       # and goes on once it is back down here
+  min_free_gb: 15           # the worker stops when the disk has less free space than this
+  retries: 2                # a failed job is tried this many more times before it waits for requeue
+  # Video accounts, the first in line first. The first may always run clips at night; a later one
+  # only while every account's stills quota for the day is met.
+  video_accounts: [romance, bara]
+  # The video profile: unset, the config's "video.profile" (wan22-14b-fast, which needs the 16 GB card;
+  # the installer sets wan22-5b when only the smaller video model is installed). To pin one here:
+  # video_profile: wan22-14b-fast
+
+stacks:
+  # Installed on this PC: the anime model every account runs on now (about 15 s a picture on the RTX 3060 6 GB).
+  anima-turbo:
+    layout: split
+    look: illustrated
+    unet: anima-turbo-v1.1.safetensors
+    clip: qwen_3_06b_base.safetensors
+    clip_type: stable_diffusion
+    vae: qwen_image_vae.safetensors
+    steps: 8
+    cfg: 1
+    sampler: er_sde
+    scheduler: simple
+    size: [896, 1152]
+    negative: "worst quality, low quality, score_1, score_2, score_3, blurry, jpeg artifacts"
+  # The playbook names Illustrious or NoobAI (SDXL). To use one: put its checkpoint in ComfyUI's
+  # models/checkpoints, fill in the file name, remove the "#" marks, and set an account's
+  # models.base to "illustrious". (NoobAI v-pred also needs: prediction: v)
+  # illustrious:
+  #   layout: checkpoint
+  #   look: illustrated
+  #   checkpoint: <file name>.safetensors
+  #   steps: 28
+  #   cfg: 5.5
+  #   sampler: euler_ancestral
+  #   scheduler: normal
+  #   clip_skip: 2
+  #   size: [832, 1216]
+  #   negative: "worst quality, low quality, bad anatomy, bad hands, jpeg artifacts"
+
+filters:
+  duplicate_distance: 0.06  # two pictures of a set closer than this are near-copies; the later one is dropped
+  blank_spread: 6.0         # a picture with less contrast than this is blank
+  age:
+    reject_at: 0.2          # a picture whose strongest under-age tag scores this or more is rejected
+  character:
+    reject_at: 0.5          # a picture the tagger reads as a character of an existing series is rejected
+  marks:
+    # A picture whose strongest signature, watermark, artist-name, web-address or logo tag scores this
+    # or more is rejected. Measured on 132 test pictures (2026-12-06): 105 scored under 0.1; pictures
+    # with a visible mark scored 0.17 to 0.60; a few clean ones scored 0.16 to 0.19. 0.15 errs towards
+    # rejecting, and "redo" makes the picture again. Raise it if too many clean pictures are dropped.
+    reject_at: 0.15
+    # tags: [..]            # more tagger tags to count as marks
+  tagger:                   # the image tagger behind the age gate (paths under this folder)
+    model: models/tagger/model.onnx
+    tags: models/tagger/selected_tags.csv
+
+tts:
+  voices:
+    # A voice built into Windows: enough to test the image-plus-voice assembly. Replace it with the
+    # speech model you license for the DLsite works:
+    #   default: {backend: command, command: ["<program>", "--text-file", "{text_file}", "--out", "{out}"]}
+    default: {backend: sapi, name: "Microsoft Haruka Desktop", rate: 0}

@@ -13,28 +13,14 @@ import sys
 import time
 from pathlib import Path
 
-from . import lora, stills, video
+from . import install, lora, stills, video
 from .core import (
     Server, SetError, call, check_name, chunks, input_dir, installed, load_config, load_library, load_set,
     output_dir, set_dir_of, validate_persona,
 )
 
-# Where the default model files come from, for `check`.
-HF = "https://huggingface.co/Comfy-Org"
-SOURCES = {
-    "z_image_turbo_int8_convrot.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
-    "z_image_turbo_bf16.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
-    "qwen_3_4b_fp8_mixed.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
-    "ae.safetensors": f"{HF}/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
-    "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
-    "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
-    "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
-    "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
-    "wan2.2_ti2v_5B_fp16.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
-    "umt5_xxl_fp8_e4m3fn_scaled.safetensors": f"{HF}/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-    "wan_2.1_vae.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
-    "wan2.2_vae.safetensors": f"{HF}/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors",
-}
+# Where the default model files come from, for `check`: the installer's catalog (installer/models.json).
+SOURCES = install.sources()
 # loader node, its input, and the models folder that input lists
 LOADERS = {
     "unet": ("UNETLoader", "unet_name", "diffusion_models"),
@@ -88,9 +74,17 @@ def cmd_run(args):
     try:
         if todo:
             with Server(cfg, args.url, set_dir / "comfyui.log", args.keep_server) as server:
+                have = installed(server.url, *LOADERS["lora"][:2])
+                persona, gone = stills.without_missing_body_loras(spec["persona_data"], have) if have is not None else (None, [])
+                if gone:
+                    print(f"note: {', '.join(gone)} is not installed, so the pictures are made without it "
+                          "(run Install ComfyAvatar to add the figure sliders)", flush=True)
+                    spec["persona_data"] = persona  # the manifest records what was used
+                    jobs, _ = stills.plan_jobs(spec, load_library(), allow_repeats=args.allow_repeats)
+                    todo = stills.pending_jobs(set_dir, jobs)
                 for n, group in enumerate(chunks(todo, args.chunk or cfg["chunk"]), start=1):
                     print(f"chunk {n}: {len(group)} pictures", flush=True)
-                    stills.run_chunk(server, group, cfg, f"sets/{spec['name']}", set_dir, times, spec["persona_data"].get("lora"))
+                    stills.run_chunk(server, group, cfg, f"sets/{spec['name']}", set_dir, times, stills.persona_loras(spec["persona_data"]))
     finally:
         stills.write_manifest(set_dir, spec, cfg, jobs, times)
     missing = stills.pending_jobs(set_dir, jobs)
@@ -271,7 +265,8 @@ def cmd_check(args):
             if name in SOURCES:
                 print(f"    {SOURCES[name]}")
     if not ok:
-        print("Download the missing files into the folders shown (under ComfyUI's models folder), then run check again.")
+        print("Run Install ComfyAvatar again and tick the pack that holds them, or download the missing files into "
+              "the folders shown (under ComfyUI's models folder); then run check again.")
 
 
 # ---- command line ------------------------------------------------------------------------------

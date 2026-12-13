@@ -1,4 +1,5 @@
 """Tests for the persona rules and the stills stage. Run: python -m unittest discover -s tests -t ."""
+import argparse
 import contextlib
 import copy
 import io
@@ -35,6 +36,19 @@ class PersonaRules(unittest.TestCase):
         text = stills.persona_text(PERSONA)
         self.assertTrue(text.startswith("a 28-year-old Korean woman"))
         self.assertIn("coral lipstick", text)
+
+    def test_body_first_puts_the_figure_ahead_of_the_face(self):
+        text = stills.persona_text(dict(PERSONA, body_first=True))
+        self.assertTrue(text.startswith("a 28-year-old woman with smooth fair skin"))
+        self.assertLess(text.index("tall slim adult figure"), text.index("Korean woman"))
+        self.assertIn(". She is a Korean woman", text)
+        self.assertEqual(text.count("tall slim adult figure"), 1)
+        self.assertIn("coral lipstick", text)
+        self.assertNotIn("lips", stills.persona_text(dict(PERSONA, body_first=True), masked=True))
+        # without it, the prompt is what it always was
+        self.assertEqual(stills.persona_text(PERSONA), stills.persona_text(dict(PERSONA, body_first=False)))
+        with self.assertRaises(core.SetError):
+            stills.plan_jobs(spec(persona=dict(PERSONA, body_first="yes")), LIBRARY)
 
     def test_masked_pose_drops_the_lips(self):
         self.assertNotIn("lips", stills.persona_text(PERSONA, masked=True))
@@ -175,6 +189,103 @@ class GraphAndResume(unittest.TestCase):
         plain, _ = stills.plan_jobs(spec(count=2), LIBRARY)
         self.assertNotIn(PERSONA["trigger"], plain[0]["prompt"])
 
+    def test_body_loras_chain_after_the_persona_lora_and_lead_the_body_with_their_words(self):
+        body = [{"file": "waist.safetensors", "strength": 1.2, "trigger": "tinywaist"},
+                {"file": "hips.safetensors", "strength": -2}]
+        persona = dict(PERSONA, lora={"file": "face.safetensors", "strength": 0.8}, body_loras=body)
+        chain = stills.persona_loras(persona)
+        self.assertEqual([x["file"] for x in chain], ["face.safetensors", "waist.safetensors", "hips.safetensors"])
+        jobs, _ = stills.plan_jobs(spec(count=1, persona=persona), LIBRARY)
+        g = stills.build_graph(jobs, CFG, "sets/t", chain)
+        self.assertEqual(g["lora"]["inputs"]["model"], ["unet", 0])
+        self.assertEqual(g["lora1"]["inputs"], {"model": ["lora", 0], "lora_name": "waist.safetensors", "strength_model": 1.2})
+        self.assertEqual(g["lora2"]["inputs"], {"model": ["lora1", 0], "lora_name": "hips.safetensors", "strength_model": -2})
+        self.assertEqual(g["shift"]["inputs"]["model"], ["lora2", 0])
+        self.assertTrue(links_resolve(g))
+        # without a trained LoRA the first body LoRA takes the model straight from the loader
+        g = stills.build_graph(jobs, CFG, "sets/t", stills.persona_loras(dict(PERSONA, body_loras=body)))
+        self.assertEqual(g["lora"]["inputs"]["lora_name"], "waist.safetensors")
+        self.assertEqual(g["lora"]["inputs"]["model"], ["unet", 0])
+        # the trigger opens the body text, in both orders
+        for first in (False, True):
+            text = stills.persona_text(dict(PERSONA, body_loras=body, body_first=first))
+            self.assertIn("tinywaist, " + PERSONA["body"].strip(), text)
+            self.assertEqual(text.count("tinywaist"), 1)
+        self.assertEqual(stills.persona_loras(PERSONA), [])
+
+    def test_body_loras_are_checked(self):
+        good = {"file": "waist.safetensors", "strength": 1.0}
+        core.validate_persona(dict(PERSONA, body_loras=[good]))
+        core.validate_persona(dict(PERSONA, body_loras=[dict(good, file="sliders/Z-Hip-Slider.safetensors")]))
+        for bad in ([], [good] * 5, good, [{"file": "../x.ckpt"}], [dict(good, strength=9)], [dict(good, strength=True)],
+                    [dict(good, trigger="two words")], [dict(good, trigger="schoolgirl")],
+                    [dict(good, file="../x.safetensors")], [dict(good, file="a/../../x.safetensors")],
+                    [dict(good, file="/x.safetensors")], [dict(good, file="./x.safetensors")],
+                    [dict(good, file="C:/x.safetensors")], [dict(good, file="a\\x.safetensors")]):
+            with self.assertRaises(core.SetError, msg=repr(bad)):
+                core.validate_persona(dict(PERSONA, body_loras=bad))
+        with self.assertRaises(core.SetError):
+            core.validate_persona(dict(PERSONA, lora={"file": "../face.safetensors"}, trigger="facex"))
+
+    def test_a_body_lora_comfyui_does_not_have_is_left_out(self):
+        waist = {"file": "waist.safetensors", "strength": -1.5, "trigger": "tinywaist"}
+        hip = {"file": "hip.safetensors", "strength": 1.5}
+        persona = dict(PERSONA, body_loras=[waist, hip])
+        same, gone = stills.without_missing_body_loras(persona, ["hip.safetensors", "waist.safetensors"])
+        self.assertIs(same, persona)
+        self.assertEqual(gone, [])
+        fewer, gone = stills.without_missing_body_loras(persona, ["hip.safetensors"])
+        self.assertEqual(gone, ["waist.safetensors"])
+        self.assertEqual(fewer["body_loras"], [hip])
+        self.assertNotIn("tinywaist", stills.persona_text(fewer))  # its trigger goes too
+        self.assertEqual(persona["body_loras"], [waist, hip])  # the persona itself is not changed
+        none, gone = stills.without_missing_body_loras(persona, [])
+        self.assertNotIn("body_loras", none)
+        self.assertEqual(len(gone), 2)
+        nested = dict(PERSONA, body_loras=[dict(hip, file="sliders/hip.safetensors")])
+        self.assertEqual(stills.without_missing_body_loras(nested, ["sliders\\hip.safetensors"])[1], [])
+
+    def run_test_picture(self, have):
+        """cmd_run on sets/first-picture.json against a stand-in ComfyUI that lists the LoRAs in have."""
+        used = []
+
+        class FakeServer:
+            def __init__(self, *a, **k):
+                self.url = "http://127.0.0.1:9"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        def fake_chunk(server, group, cfg, prefix, set_dir, times, loras=None):
+            used.append([lo["file"] for lo in loras or []])
+            for j in group:
+                (Path(set_dir) / f"{j['name']}_00001_.png").write_bytes(b"x")
+
+        with tempfile.TemporaryDirectory() as d:
+            cfg = dict(core.load_config(ROOT / "config.json"), comfy_dir=d, output_dir=d)
+            args = argparse.Namespace(config=None, set_file=str(ROOT / "sets" / "first-picture.json"), count=None,
+                                      allow_repeats=False, url=None, keep_server=False, chunk=None, no_sheet=True)
+            out = io.StringIO()
+            with mock.patch.object(cli, "load_config", lambda path=None: cfg), mock.patch.object(cli, "Server", FakeServer), \
+                    mock.patch.object(cli, "installed", lambda url, node, field: have), \
+                    mock.patch.object(stills, "run_chunk", fake_chunk), contextlib.redirect_stdout(out):
+                cli.cmd_run(args)
+            manifest = json.loads((Path(d) / "sets" / "first-picture" / "manifest.json").read_text(encoding="utf-8"))
+        return used, out.getvalue(), [b["file"] for b in manifest.get("body_loras") or []]
+
+    def test_the_test_picture_is_made_without_a_slider_that_is_not_installed(self):
+        sliders = ["adazwsr_v1_110.safetensors", "bust_slider.safetensors", "Z-Hip-Slider.safetensors"]
+        used, text, recorded = self.run_test_picture(sliders)
+        self.assertEqual(used, [sliders])
+        self.assertNotIn("not installed", text)
+        used, text, recorded = self.run_test_picture(sliders[1:])
+        self.assertEqual(used, [sliders[1:]])
+        self.assertEqual(recorded, sliders[1:])  # the manifest says what the pictures were made with
+        self.assertIn("adazwsr_v1_110.safetensors is not installed", text)
+
     def test_a_rerun_skips_the_pictures_that_exist(self):
         jobs, _ = stills.plan_jobs(spec(count=4), LIBRARY)
         with tempfile.TemporaryDirectory() as d:
@@ -257,12 +368,27 @@ class ConfigAndShippedFiles(unittest.TestCase):
         with self.assertRaises(core.SetError):
             core.server_command(dict(cfg, comfy_args="--lowvram"))
 
-    def test_the_example_sets_plan_cleanly(self):
-        for name in ("knit-living-room", "day-out"):
-            s = core.load_set(ROOT / "sets" / f"{name}.json")
+    def test_every_shipped_set_plans_cleanly(self):
+        """Each set gives its count of distinct poses without --allow-repeats (the menu does not pass it),
+        and its persona is fictional and passes the rules."""
+        paths = sorted((ROOT / "sets").glob("*.json"))
+        self.assertGreaterEqual(len(paths), 8)
+        for path in paths:
+            s = core.load_set(path)
+            self.assertTrue(s["persona_data"].get("fictional"), path.name)
             jobs, warnings = stills.plan_jobs(s, LIBRARY)
-            self.assertEqual(len(jobs), s["count"], name)
-            self.assertEqual(warnings, [], name)
+            self.assertEqual(len(jobs), s["count"], path.name)
+            self.assertEqual(warnings, [], path.name)
+            self.assertEqual(len({j["prompt"] for j in jobs}), len(jobs), path.name)  # no repeated prompt
+
+    def test_the_looks_share_the_test_persona_body_and_sliders(self):
+        demo = json.loads((ROOT / "personas" / "demo.json").read_text(encoding="utf-8"))
+        for name in ("look-korean", "look-japanese", "look-taiwanese", "look-vietnamese"):
+            p = json.loads((ROOT / "personas" / f"{name}.json").read_text(encoding="utf-8"))
+            self.assertEqual(p["name"], name)
+            self.assertEqual(p["body_loras"], demo["body_loras"], name)
+            self.assertTrue(p["body"].endswith(demo["body"].split(", ", 2)[2]), name)  # same figure, own skin
+            self.assertGreaterEqual(p["age"], 21, name)
 
     def test_pose_ids_are_unique_within_each_place(self):
         generic = [p["id"] for p in LIBRARY["poses"]]

@@ -19,6 +19,8 @@ BLOCKED_WORDS = [
     "kid", "loli", "minor", "underage", "girl", "girlish", "baby-faced", "babyface", "jk", "preteen",
 ]
 NAME_RE = r"[a-z0-9][a-z0-9-]*"
+# A LoRA under ComfyUI's models/loras: sub-folders allowed, but no "..", no "." folder and no leading "/".
+LORA_FILE = r"(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.safetensors"
 ERROR_MARK = "!!! Exception during processing !!!"  # how ComfyUI's log opens a failed job
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -66,18 +68,34 @@ def validate_persona(persona):
             raise SetError(f'persona needs "{key}"')
     for key in ("face", "lips", "body", "trigger"):
         check_text(f"persona {key}", str(persona.get(key, "")))
+    if "body_first" in persona and not isinstance(persona["body_first"], bool):
+        raise SetError('persona "body_first" is true or false')
     trigger = persona.get("trigger")
     if trigger is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,30}", str(trigger)):
         raise SetError('persona "trigger" is one made-up word of 3 to 31 letters, digits, "-" or "_"')
     lora = persona.get("lora")
     if lora is not None:
-        if not isinstance(lora, dict) or not re.fullmatch(r"[A-Za-z0-9._/-]+\.safetensors", str(lora.get("file", ""))):
+        if not isinstance(lora, dict) or not re.fullmatch(LORA_FILE, str(lora.get("file", ""))):
             raise SetError('persona "lora" needs "file": a .safetensors name from ComfyUI\'s models/loras')
         strength = lora.get("strength", 1.0)
         if isinstance(strength, bool) or not isinstance(strength, (int, float)):
             raise SetError('persona lora "strength" must be a number')
         if not trigger:
             raise SetError('a persona with a "lora" needs the "trigger" word it was trained with')
+    body_loras = persona.get("body_loras")
+    if body_loras is not None:
+        if not isinstance(body_loras, list) or not 1 <= len(body_loras) <= 4:
+            raise SetError('persona "body_loras" is a list of 1 to 4 {"file", "strength"}')
+        for item in body_loras:
+            if not isinstance(item, dict) or not re.fullmatch(LORA_FILE, str(item.get("file", ""))):
+                raise SetError('each of "body_loras" needs "file": a .safetensors name from ComfyUI\'s models/loras')
+            strength = item.get("strength", 1.0)
+            if isinstance(strength, bool) or not isinstance(strength, (int, float)) or not -5 <= strength <= 5:
+                raise SetError(f'body lora {item["file"]}: "strength" is a number from -5 to 5')
+            word = item.get("trigger")
+            if word is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,30}", str(word)):
+                raise SetError(f'body lora {item["file"]}: "trigger" is one word of 3 to 31 letters, digits, "-" or "_"')
+            check_text(f"body lora {item['file']}", str(word or ""))
 
 
 # ---- files -------------------------------------------------------------------------------------

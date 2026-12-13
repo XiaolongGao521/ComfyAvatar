@@ -1,0 +1,37 @@
+# A harmless test episode: six scenes in order, each with its story text and how it moves.
+# It proves the serial pipeline: pictures, review, clips, then one joined episode. Your own go beside it.
+kind: story
+title: "The Bookshop on Calder Street, episode 1"
+style: "safe, retro artstyle, 1990s (style), anime screenshot, cel shading, soft focus, warm colors, film grain"
+size: [720, 1280]            # upright, as short dramas are watched on a phone
+seed: 4800
+characters:
+  nora:
+    age: 34
+    original: true
+    prompt: "an adult woman in her mid-thirties with a mature face, wavy shoulder-length auburn hair and brown eyes, wearing a mustard cardigan over a white blouse"
+  elias:
+    age: 36
+    original: true
+    prompt: "a tall adult man in his mid-thirties with a mature face, short dark hair, light stubble and glasses, wearing a navy overcoat"
+caption: "{title}: a six-scene test episode."
+previews: [1, 2]             # the scenes the public platforms get; the paid page gets all six
+panels:
+  - prompt: "{style}, 1woman, solo, {nora}, shelving books in a small bookshop, warm lamp light, rain on the window, cowboy shot"
+    text: "Calder Street, a wet Thursday. The shop had been quiet all afternoon."
+    motion: "She slides a book onto the shelf and glances toward the door; rain runs down the window; the camera holds still."
+  - prompt: "{style}, 1man, solo, {elias}, standing in a doorway holding a wet umbrella, a bookshop interior behind him, upper body"
+    text: "The bell over the door rang at ten to six."
+    motion: "He lowers the umbrella and looks around the shop; the camera holds still."
+  - prompt: "{style}, 1woman, 1man, {nora} and {elias}, standing at a wooden shop counter, she hands him a book wrapped in brown paper, both smiling, upper body"
+    text: "\"You kept it for me.\" \"You asked nicely. Twice.\""
+    motion: "She passes the book across the counter and he takes it; both smile; the camera holds still."
+  - prompt: "{style}, 1woman, 1man, {nora} and {elias}, sitting at a small table by a window with two cups of tea, talking, rain outside, cowboy shot"
+    text: "He stayed for tea. Then for a second cup."
+    motion: "They talk and she laughs; steam rises from the cups; rain falls outside; the camera holds still."
+  - prompt: "{style}, 1man, solo, {elias}, walking on a wet street at night under an umbrella, looking back over his shoulder, street lamps, full body"
+    text: "\"Same time next Thursday?\" he said from the pavement."
+    motion: "He walks a few steps, turns and looks back; rain falls through the lamp light; the camera holds still."
+  - prompt: "{style}, 1woman, solo, {nora}, standing in a bookshop doorway at night holding a cup, soft smile, warm light behind her, upper body"
+    text: "She turned the sign to CLOSED and did not stop smiling."
+    motion: "She watches the street, smiles and lifts the cup; the camera holds still."

@@ -1,0 +1,30 @@
+# A harmless test set: it proves the set pipeline end to end. Your own templates go beside it.
+kind: set
+title: "Garrick, weekend"
+style: "safe, oil painting (medium), painterly, thick visible brushstrokes, chiaroscuro lighting, muted earth palette"
+size: [896, 1152]
+seed: 4300
+count: 4
+characters:
+  garrick:
+    age: 35
+    original: true
+    prompt: "1man, solo, an adult man in his mid-thirties with a full dark beard, short hair, broad shoulders and a muscular build, mature face"
+prompt: "{style}, {character}, wearing {outfit}, {pose}, {place}"
+caption: "{title}: a four-picture test set."
+previews: [1]
+motion: "He breathes slowly and turns his head a little; the camera holds still."
+vary:
+  character: [garrick]
+  outfit:
+    - "a red flannel shirt with rolled sleeves and jeans"
+    - "a grey t-shirt and work trousers"
+  pose:
+    - "standing with his arms crossed, cowboy shot"
+    - "sitting on a wooden stool, full body"
+    - "holding a mug of coffee, upper body"
+  place:
+    - "in a woodworking shop"
+    - "on the porch of a cabin in a pine forest"
+    - "in a kitchen in the morning light"
+    - "beside a pickup truck at dusk"

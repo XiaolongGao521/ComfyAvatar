@@ -1,0 +1,60 @@
+{
+  "name": "look-vietnamese",
+  "persona": "personas/look-vietnamese.json",
+  "count": 8,
+  "seed": 7102,
+  "looks": [
+    {
+      "outfit": "a black string bikini with thin ties at the hips",
+      "place": {
+        "text": "a sandy beach at golden hour",
+        "poses": [
+          {
+            "id": "front-hip",
+            "shot": "Full-body photograph from the front showing her extreme hourglass curves on a slim, fine-boned frame, her whole figure in frame from head to knees,",
+            "action": "stands facing the camera with her weight on one hip and one hand resting on her waist, looking at the camera with a confident smile",
+            "motion": "She shifts her weight to the other hip and brushes her hair back from her face, smiling; the camera slowly pushes in."
+          },
+          {
+            "id": "beach-sit",
+            "shot": "Full-body photograph,",
+            "action": "sits on the sand with her legs to one side, the wind in her hair, looking at the camera",
+            "motion": "The wind moves her hair as she looks out to the sea and back at the camera, smiling; the camera stays still."
+          }
+        ]
+      },
+      "pose_ids": [
+        "front-hip",
+        "stand-front",
+        "stretch-up",
+        "beach-sit"
+      ]
+    },
+    {
+      "outfit": "a black string bikini with thin ties at the hips",
+      "place": {
+        "text": "a bright hotel bedroom with a large bed, crisp white sheets and soft morning light from the window",
+        "poses": [
+          {
+            "id": "bed-lean",
+            "shot": "Three-quarter photograph from the front at the height of the bed, her whole figure in frame,",
+            "action": "kneels on the bed and bends forward to rest on both hands, her hair falling over one shoulder, looking at the camera with a soft smile",
+            "motion": "She tilts her head and her hair slides off her shoulder as she smiles at the camera; the camera stays still."
+          },
+          {
+            "id": "bed-edge-sit",
+            "shot": "Full-body photograph from the front,",
+            "action": "sits on the edge of the bed with her hands on the sheets beside her and her ankles crossed, looking at the camera",
+            "motion": "She swings her crossed feet gently and tucks her hair behind one ear, smiling; the camera stays still."
+          }
+        ]
+      },
+      "pose_ids": [
+        "bed-lean",
+        "bed-edge-sit",
+        "stand-front",
+        "closeup-front"
+      ]
+    }
+  ]
+}

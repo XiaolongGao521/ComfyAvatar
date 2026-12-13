@@ -1,0 +1,33 @@
+# A harmless test set: it proves the set pipeline end to end. Your own templates go beside it.
+kind: set
+title: "Sora, city week"
+style: "safe, old, year 2002, anime screenshot, cel shading, flat color, film grain"
+size: [896, 1152]
+seed: 4200
+count: 6
+characters:
+  sora:
+    age: 26
+    original: true
+    prompt: "1woman, solo, an adult woman in her mid-twenties with a mature face, long silver hair in a ponytail and green eyes, tall adult figure"
+prompt: "{style}, {character}, wearing {outfit}, {pose}, {place}"
+caption: "{title}: a six-picture test set."
+previews: [1, 2]
+motion: "She shifts her weight and her hair moves in a light breeze; the camera holds still."
+vary:
+  character: [sora]
+  outfit:
+    - "a beige trench coat over a white blouse"
+    - "a dark green turtleneck and wide trousers"
+    - "a denim jacket over a striped shirt"
+  pose:
+    - "standing with one hand on her hip, cowboy shot"
+    - "sitting on a bench with her legs crossed, full body"
+    - "walking and looking back over her shoulder, upper body"
+    - "leaning on a railing, upper body"
+  place:
+    - "on a rooftop terrace at sunset"
+    - "in a bookshop between tall shelves"
+    - "on a tram platform in light rain"
+    - "in a cafe by a large window"
+    - "on a bridge over a river at night"

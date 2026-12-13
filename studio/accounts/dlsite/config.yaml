@@ -1,0 +1,14 @@
+# Account 4: DLsite image-plus-voice works (playbook: "4. DLsite image-plus-voice works").
+# Prep from week 1; a work is released once it clears DLsite's review.
+slug: dlsite
+kind: voiced                 # scenes: a picture and the lines spoken while it shows, assembled into one video file
+look: illustrated            # DLsite takes no photoreal or real-person lookalikes
+platforms: [dlsite, x]
+cadence: {works_per_month: 1}     # DLsite takes 2 fully-AI works per circle per month, shared with the circle's other AI releases
+quota: {stills_per_day: 100, clips_per_day: 0}
+models: {base: anima-turbo, loras: []}
+characters: original_only
+age_rule: adult_appearance_only
+labels: {dlsite: "AI生成作品", x: "AI生成"}
+posting_windows: ["20:00-24:00 Asia/Tokyo"]         # a placeholder: set this account's own
+approval_required: true      # never false

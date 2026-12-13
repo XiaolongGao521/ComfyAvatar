@@ -1,0 +1,23 @@
+{
+  "name": "demo",
+  "fictional": true,
+  "age": 30,
+  "body_first": true,
+  "face": "Han Chinese woman from mainland China with the polished look of a Douyin beauty influencer: a slim V-shaped face with a small pointed chin, high defined cheekbones, large bright double-lidded almond eyes with long lashes and soft aegyo-sal beneath them, softly arched dark brows, a high straight nose bridge with a small refined tip, a small dark beauty mark above the right corner of her upper lip, a mature, glamorous adult look, and black hair cut in a sleek wavy shoulder-length bob with a deep side part",
+  "lips": "full glossy lips with a soft rose-pink lipstick",
+  "body": "flawless pale porcelain skin with a natural satin finish, an exaggerated, almost unreal adult hourglass figure on a thin, fine-boned frame: very large, heavy, round breasts, an extremely tiny, cinched waist, very wide hips and a big, round bottom, while her shoulders are narrow, her arms thin, her stomach flat and her calves slim",
+  "body_loras": [
+    {
+      "file": "adazwsr_v1_110.safetensors",
+      "strength": -1.5
+    },
+    {
+      "file": "bust_slider.safetensors",
+      "strength": 2.0
+    },
+    {
+      "file": "Z-Hip-Slider.safetensors",
+      "strength": 1.5
+    }
+  ]
+}

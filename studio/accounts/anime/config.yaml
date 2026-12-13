@@ -1,0 +1,13 @@
+# Account 2: AI anime sets with original adult characters (playbook: "2. AI anime sets ..."). Starts week 3.
+slug: anime
+kind: set                    # large per-character sets: each picture draws an outfit, a pose and a place
+look: illustrated            # Patreon takes illustrated AI work only
+platforms: [patreon, x, pixiv]
+cadence: {sets_per_week: 1}  # one large set a week (starting default)
+quota: {stills_per_day: 200, clips_per_day: 0}
+models: {base: anima-turbo, loras: []}
+characters: original_only    # no fan or copyrighted characters
+age_rule: adult_appearance_only   # every character reads clearly adult
+labels: {patreon: "AI-generated", x: "AI-generated", pixiv: "AI-generated"}
+posting_windows: ["19:00-23:00 America/New_York"]   # the playbook's example window: set this account's own
+approval_required: true      # never false

@@ -1,0 +1,23 @@
+{
+  "name": "look-taiwanese",
+  "fictional": true,
+  "age": 27,
+  "body_first": true,
+  "face": "Taiwanese woman from Taipei with the popular look of a Taiwanese Instagram influencer: a soft heart-shaped face, round bright double-lidded eyes with soft brown liner and long lashes, natural light-brown brows, a small rounded nose, a warm, friendly smile with deep dimples, a mature, graceful adult look, and long milk-tea-brown hair with big soft waves and airy, wispy bangs",
+  "lips": "soft rosy milk-tea lips with a satin finish",
+  "body": "fair skin with a warm, healthy glow and a natural dewy finish, an exaggerated, almost unreal adult hourglass figure on a thin, fine-boned frame: very large, heavy, round breasts, an extremely tiny, cinched waist, very wide hips and a big, round bottom, while her shoulders are narrow, her arms thin, her stomach flat and her calves slim",
+  "body_loras": [
+    {
+      "file": "adazwsr_v1_110.safetensors",
+      "strength": -1.5
+    },
+    {
+      "file": "bust_slider.safetensors",
+      "strength": 2.0
+    },
+    {
+      "file": "Z-Hip-Slider.safetensors",
+      "strength": 1.5
+    }
+  ]
+}

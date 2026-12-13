@@ -1,0 +1,2 @@
+# Windows needs the launchers with CRLF line ends: keep their bytes exactly as committed.
+*.cmd -text

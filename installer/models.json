@@ -1,0 +1,171 @@
+{
+  "about": "What the installer sets up. Sizes are bytes; every file is checked against its sha256 after download.",
+  "comfyui": {
+    "version": "v0.46.0",
+    "zip": "https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/v0.46.0.zip",
+    "sha256": "c12ddd94fe3b3db7dfc6ff7c3888995caf08ed62d7760123434d35fd5acb8586"
+  },
+  "uv": {
+    "version": "0.13.14",
+    "zip": "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-x86_64-pc-windows-msvc.zip",
+    "sha256": "6590eab7ee7abf178b34ac8213e3b9ecff61c79c04a4f84cc381481cd0269113"
+  },
+  "python": "3.12",
+  "torch": {
+    "packages": ["torch", "torchvision"],
+    "indexes": [
+      {"min_driver": 580, "index": "https://download.pytorch.org/whl/cu130"},
+      {"min_driver": 560, "index": "https://download.pytorch.org/whl/cu126", "not_for": ["RTX 50"]}
+    ]
+  },
+  "extra_packages": ["onnxruntime"],
+  "files": {
+    "z-image-int8": {
+      "name": "z_image_turbo_int8_convrot.safetensors", "dir": "models/diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
+      "size": 6201001296, "sha256": "be517ebd47c912a5626a588e1aeea43e6be4a43c0cdcd2b48a2a780d9f358635"
+    },
+    "z-image-bf16": {
+      "name": "z_image_turbo_bf16.safetensors", "dir": "models/diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+      "size": 12309866400, "sha256": "2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6"
+    },
+    "qwen3-4b": {
+      "name": "qwen_3_4b_fp8_mixed.safetensors", "dir": "models/text_encoders",
+      "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+      "size": 5631994051, "sha256": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15"
+    },
+    "flux-ae": {
+      "name": "ae.safetensors", "dir": "models/vae",
+      "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors",
+      "size": 335304388, "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38"
+    },
+    "anima-turbo": {
+      "name": "anima-turbo-v1.1.safetensors", "dir": "models/diffusion_models",
+      "url": "https://civitai.com/api/download/models/3263843",
+      "size": 4182230656, "sha256": "fba11953276b57edf59d1dc4f1857ac05aa079c56f982b4d7c20298d57d3f7eb"
+    },
+    "qwen3-06b": {
+      "name": "qwen_3_06b_base.safetensors", "dir": "models/text_encoders",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/text_encoders/qwen_3_06b_base.safetensors",
+      "size": 1192135096, "sha256": "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba"
+    },
+    "qwen-image-vae": {
+      "name": "qwen_image_vae.safetensors", "dir": "models/vae",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+      "size": 253806246, "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
+    },
+    "tagger-model": {
+      "name": "model.onnx", "dir": "@studio/models/tagger",
+      "url": "https://huggingface.co/SmilingWolf/wd-vit-tagger-v3/resolve/main/model.onnx",
+      "size": 378536310, "sha256": "35f23693620b668f4d53fd3c62bf65e40af739bc52c7eb0fbc49258b58d065b6"
+    },
+    "tagger-tags": {
+      "name": "selected_tags.csv", "dir": "@studio/models/tagger",
+      "url": "https://huggingface.co/SmilingWolf/wd-vit-tagger-v3/resolve/main/selected_tags.csv",
+      "size": 308468, "sha256": "298633d94d0031d2081c0893f29c82eab7f0df00b08483ba8f29d1e979441217"
+    },
+    "wan22-14b-high": {
+      "name": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "dir": "models/diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+      "size": 14294742832, "sha256": "6122e79d55e0f235698d11d657f3b196c5273c830da00b2b013c5a048d5e6a42"
+    },
+    "wan22-14b-low": {
+      "name": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "dir": "models/diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+      "size": 14294742832, "sha256": "5471a457b6ac404202a5fbe6c11595a3d5641fc766b00f38763f72303fffc21e"
+    },
+    "wan22-lightx2v-high": {
+      "name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "dir": "models/loras",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "size": 1226977424, "sha256": "d176c808d6fc461999b68e321efcb7501b20b8c3797523ed0df14f7d1deff11e"
+    },
+    "wan22-lightx2v-low": {
+      "name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "dir": "models/loras",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "size": 1226977424, "sha256": "024f21de095bc8fad9809ded3e9e49a2e170dcf27075da8145ba7d60d8aab7f9"
+    },
+    "wan22-5b": {
+      "name": "wan2.2_ti2v_5B_fp16.safetensors", "dir": "models/diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
+      "size": 9999658848, "sha256": "456f901338bd9eadbded3828b819109a9b68e8a525ca5cf8d0049a69fcfeca1e"
+    },
+    "umt5-xxl": {
+      "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "dir": "models/text_encoders",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "size": 6735906897, "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68"
+    },
+    "wan21-vae": {
+      "name": "wan_2.1_vae.safetensors", "dir": "models/vae",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
+      "size": 253815318, "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
+    },
+    "wan22-vae": {
+      "name": "wan2.2_vae.safetensors", "dir": "models/vae",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/vae/wan2.2_vae.safetensors",
+      "size": 1409400960, "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156"
+    },
+    "waist-slider": {
+      "name": "adazwsr_v1_110.safetensors", "dir": "models/loras",
+      "url": "https://civitai.com/api/download/models/2523497",
+      "page": "https://civitai.com/models/2241642?modelVersionId=2523497", "login": "civitai",
+      "size": 21319224, "sha256": "4d26f6bd60ec44c6baea4cfe4f9088548aaa81c2844204a3e8483be19766adfd"
+    },
+    "bust-slider": {
+      "name": "bust_slider.safetensors", "dir": "models/loras",
+      "url": "https://civitai.com/api/download/models/2547559",
+      "size": 5374888, "sha256": "12d1b16cf3cdb3b8d3a0f732dc2ac50ec742f595eb8f5ed9de1527fbc7aefd0e"
+    },
+    "hip-slider": {
+      "name": "Z-Hip-Slider.safetensors", "dir": "models/loras",
+      "url": "https://civitai.com/api/download/models/2513043",
+      "size": 21319232, "sha256": "27fe59d89b0372ff6e5b255451ffac624d93ae1cfafe5cc5bbda69e6aa79512b"
+    }
+  },
+  "packs": [
+    {
+      "id": "stills", "default": true,
+      "title": "Realistic photos",
+      "text": "Photosets of the persona with avatar.py (Z-Image-Turbo). Needed for the test picture.",
+      "files": ["z-image-int8", "qwen3-4b", "flux-ae"],
+      "min_vram_gb": 6
+    },
+    {
+      "id": "figure", "default": true,
+      "title": "Figure sliders",
+      "text": "Three small LoRAs from Civitai that give the test persona her slim waist, bigger bust and wider hips. The waist slider needs a free Civitai account: your browser opens its page, you sign in and click Download, and setup takes the file from your Downloads folder. Its licence does not allow selling the pictures it helps make.",
+      "files": ["waist-slider", "bust-slider", "hip-slider"],
+      "min_vram_gb": 6
+    },
+    {
+      "id": "anime", "default": true,
+      "title": "Illustrated pictures and the safety filter",
+      "text": "The accounts of studio.py (Anima Turbo), and the image tagger every batch must pass.",
+      "files": ["anima-turbo", "qwen3-06b", "qwen-image-vae", "tagger-model", "tagger-tags"],
+      "min_vram_gb": 6
+    },
+    {
+      "id": "video-small",
+      "title": "Video, smaller model",
+      "text": "Turns pictures into 5-second clips with Wan 2.2 5B. For graphics cards under 12 GB.",
+      "files": ["wan22-5b", "umt5-xxl", "wan22-vae"],
+      "min_vram_gb": 8,
+      "config": {"video": {"profile": "wan22-5b"}}
+    },
+    {
+      "id": "video",
+      "title": "Video, best quality",
+      "text": "Wan 2.2 14B with the 4-step speed-up. Wants a 16 GB graphics card and 32 GB of memory.",
+      "files": ["wan22-14b-high", "wan22-14b-low", "wan22-lightx2v-high", "wan22-lightx2v-low", "umt5-xxl", "wan21-vae"],
+      "min_vram_gb": 16, "min_ram_gb": 32,
+      "config": {"video": {"profile": "wan22-14b-fast"}}
+    },
+    {
+      "id": "training",
+      "title": "Character LoRA training",
+      "text": "Trains a LoRA that keeps the persona's face (full-precision Z-Image-Turbo).",
+      "files": ["z-image-bf16", "qwen3-4b", "flux-ae"],
+      "min_vram_gb": 16
+    }
+  ]
+}

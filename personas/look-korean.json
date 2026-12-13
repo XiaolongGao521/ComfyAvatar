@@ -1,0 +1,23 @@
+{
+  "name": "look-korean",
+  "fictional": true,
+  "age": 28,
+  "body_first": true,
+  "face": "Korean woman from Seoul with the polished look of a Korean Instagram beauty influencer: a slim V-line face with a soft jaw, straight, softly feathered dark brows, large double-lidded eyes with a soft downturned puppy eyeliner and pronounced aegyo-sal, a slim straight nose, a small beauty mark just below the outer corner of her left eye, a mature, glamorous adult look, and long dark-brown hair in loose C-curl layers past her shoulders",
+  "lips": "gradient lips, deep coral at the center fading softly toward the edges, with a glossy finish",
+  "body": "luminous pale glass skin with a dewy, poreless glow, an exaggerated, almost unreal adult hourglass figure on a thin, fine-boned frame: very large, heavy, round breasts, an extremely tiny, cinched waist, very wide hips and a big, round bottom, while her shoulders are narrow, her arms thin, her stomach flat and her calves slim",
+  "body_loras": [
+    {
+      "file": "adazwsr_v1_110.safetensors",
+      "strength": -1.5
+    },
+    {
+      "file": "bust_slider.safetensors",
+      "strength": 2.0
+    },
+    {
+      "file": "Z-Hip-Slider.safetensors",
+      "strength": 1.5
+    }
+  ]
+}

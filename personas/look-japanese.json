@@ -1,0 +1,23 @@
+{
+  "name": "look-japanese",
+  "fictional": true,
+  "age": 27,
+  "body_first": true,
+  "face": "Japanese woman from Tokyo with the popular look of a Japanese Instagram beauty influencer: a soft oval face, gently droopy double-lidded eyes with warm pink-brown eyeshadow and a thin brown liner, a soft pink blush across her cheeks and the bridge of her nose, soft natural brows, a small nose, a tiny beauty mark on her right cheekbone, a mature, elegant adult look, and light ash-brown hair in a collarbone-length layered cut with soft, wispy see-through bangs",
+  "lips": "sheer, glossy cherry-pink lips",
+  "body": "fair, translucent skin with a soft natural finish, an exaggerated, almost unreal adult hourglass figure on a thin, fine-boned frame: very large, heavy, round breasts, an extremely tiny, cinched waist, very wide hips and a big, round bottom, while her shoulders are narrow, her arms thin, her stomach flat and her calves slim",
+  "body_loras": [
+    {
+      "file": "adazwsr_v1_110.safetensors",
+      "strength": -1.5
+    },
+    {
+      "file": "bust_slider.safetensors",
+      "strength": 2.0
+    },
+    {
+      "file": "Z-Hip-Slider.safetensors",
+      "strength": 1.5
+    }
+  ]
+}

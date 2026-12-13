@@ -13,15 +13,43 @@ from .core import SetError, check_text, chunks, validate_persona
 
 def persona_text(persona, masked=False):
     """The fixed description that keeps the face the same. A masked pose drops the lips.
-    A persona with a trained LoRA leads with its trigger word."""
-    who = f"a {persona['age']}-year-old {persona['face'].strip()}"
+    A persona with a trained LoRA leads with its trigger word. "body_first": true puts the figure
+    ahead of the face: what comes first weighs most, and a long face otherwise crowds out the body.
+    The trigger words of "body_loras" open the body text."""
+    body = ", ".join([b["trigger"] for b in persona.get("body_loras") or [] if b.get("trigger")] + [persona["body"].strip()])
+    if persona.get("body_first"):
+        who = f"a {persona['age']}-year-old woman with {body}. She is a {persona['face'].strip()}"
+    else:
+        who = f"a {persona['age']}-year-old {persona['face'].strip()}"
     if persona.get("lora"):
         who = f"{persona['trigger']}, {who}"
     parts = [who]
     if not masked and str(persona.get("lips", "")).strip():
         parts.append(persona["lips"].strip())
-    parts.append(persona["body"].strip())
+    if not persona.get("body_first"):
+        parts.append(body)
     return ", ".join(parts)
+
+
+def persona_loras(persona):
+    """The LoRAs the model passes through, in order: the persona's trained one, then its body LoRAs."""
+    return ([persona["lora"]] if persona.get("lora") else []) + list(persona.get("body_loras") or [])
+
+
+def without_missing_body_loras(persona, have):
+    """The persona with only the body LoRAs ComfyUI lists in have, and the files left out. A body LoRA
+    shapes the figure only, so the pictures can be made without one that is not installed (the
+    persona's own LoRA keeps the face: that one is never dropped)."""
+    have = {str(name).replace("\\", "/") for name in have}
+    body = persona.get("body_loras") or []
+    gone = [b["file"] for b in body if b["file"].replace("\\", "/") not in have]
+    if not gone:
+        return persona, []
+    kept = [b for b in body if b["file"] not in gone]
+    out = {k: v for k, v in persona.items() if k != "body_loras"}
+    if kept:
+        out["body_loras"] = kept
+    return out, gone
 
 
 def build_prompt(persona, outfit, place_text, pose, style):
@@ -104,10 +132,13 @@ def plan_jobs(spec, library, allow_repeats=False):
     return jobs, warnings
 
 
-def build_graph(jobs, cfg, prefix, lora=None):
+def build_graph(jobs, cfg, prefix, loras=None):
     """One ComfyUI API graph for a chunk. All prompts feed one zeroed conditioning that every
     sampler takes as its negative (unused at CFG 1), so each prompt is encoded before any sampling.
-    lora is the persona's {"file", "strength"}: the model then passes through it."""
+    loras is a list of {"file", "strength"} (or one of them), as persona_loras gives it: the model
+    passes through each in turn."""
+    if isinstance(loras, dict):
+        loras = [loras]
     m = cfg["model"]
     g = {
         "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": m["unet"], "weight_dtype": "default"}},
@@ -116,10 +147,11 @@ def build_graph(jobs, cfg, prefix, lora=None):
         "latent": {"class_type": "EmptySD3LatentImage", "inputs": {"width": cfg["width"], "height": cfg["height"], "batch_size": 1}},
     }
     model = "unet"
-    if lora:
-        g["lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
-            "model": ["unet", 0], "lora_name": lora["file"], "strength_model": lora.get("strength", 1.0)}}
-        model = "lora"
+    for n, lora in enumerate(loras or []):
+        node = "lora" if n == 0 else f"lora{n}"
+        g[node] = {"class_type": "LoraLoaderModelOnly", "inputs": {
+            "model": [model, 0], "lora_name": lora["file"], "strength_model": lora.get("strength", 1.0)}}
+        model = node
     g["shift"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": [model, 0], "shift": m["shift"]}}
     for n, job in enumerate(jobs):
         g[f"enc{n}"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": job["prompt"]}}
@@ -152,7 +184,7 @@ def pending_jobs(set_dir, jobs):
     return [j for j in jobs if picture_of(set_dir, j) is None]
 
 
-def run_chunk(server, jobs, cfg, prefix, set_dir, times, lora=None):
+def run_chunk(server, jobs, cfg, prefix, set_dir, times, loras=None):
     state = {"last": time.time()}
     waiting = {j["name"]: j for j in jobs}
 
@@ -166,7 +198,7 @@ def run_chunk(server, jobs, cfg, prefix, set_dir, times, lora=None):
                 print(f"  {times[name]:6.1f}s  {pic.name}", flush=True)
                 del waiting[name]
 
-    server.run(build_graph(jobs, cfg, prefix, lora), tick)
+    server.run(build_graph(jobs, cfg, prefix, loras), tick)
 
 
 def write_manifest(set_dir, spec, cfg, jobs, times):
@@ -177,6 +209,7 @@ def write_manifest(set_dir, spec, cfg, jobs, times):
     manifest = {
         "set": spec["name"], "persona": spec.get("persona"), "seed": spec.get("seed", 1),
         "model": cfg["model"], "lora": spec["persona_data"].get("lora"),
+        "body_loras": spec["persona_data"].get("body_loras"),
         "width": cfg["width"], "height": cfg["height"], "pictures": rows,
     }
     (Path(set_dir) / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")

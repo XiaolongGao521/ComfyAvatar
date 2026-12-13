@@ -1,0 +1,17 @@
+# Romance drama video serial for women. Not one of the playbook's accounts: added 2026-12-07 from the
+# research sheet, where eight AI-made pages of this kind have a median of about $1,400 a month.
+# An episode is a story template: scenes in order, each with its story text and how it moves.
+# The pictures are approved first; `clips` then makes one clip per approved picture, and `package`
+# joins the approved clips into the episode (all of them) and the public cut (those under "previews").
+slug: romance
+kind: story
+look: illustrated            # Patreon takes photoreal AI people only on pages without adult content
+platforms: [patreon, youtube, instagram, tiktok]   # the sheet's pages grow on these three, not on X
+cadence: {episodes_per_week: 1}                    # a starting default
+quota: {stills_per_day: 100, clips_per_day: 0}     # clips stay at 0 until the 16 GB card runs video
+models: {base: anima-turbo, loras: []}
+characters: original_only
+age_rule: adult_appearance_only
+labels: {patreon: "AI-generated", youtube: "AI-generated", instagram: "AI-generated", tiktok: "AI-generated"}
+posting_windows: ["19:00-23:00 America/New_York"]  # a placeholder: set this account's own
+approval_required: true      # never false

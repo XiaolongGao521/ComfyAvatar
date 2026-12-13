@@ -2,3 +2,22 @@ __pycache__/
 *.pyc
 # this machine's own paths and settings, laid over config.json
 config.local.json
+# the account pipeline: pictures, queue, records and logs stay on this machine;
+# studio.yaml, each account's config.yaml and the templates are what git keeps
+studio/queue/
+studio/raw/
+studio/rejected/
+studio/approved/
+studio/packaged/
+studio/posted/
+studio/metrics/
+studio/logs/
+studio/models/
+# accounts taken out of the pipeline, kept on this machine with their test batches
+studio/dropped/
+studio/PAUSED.json
+studio/accounts/*/PAUSED.json
+studio/accounts/*/loras/
+# what the one-click installer puts in this folder
+runtime/
+ComfyUI/

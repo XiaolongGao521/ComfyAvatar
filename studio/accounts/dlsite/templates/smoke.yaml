@@ -1,0 +1,26 @@
+# A harmless test work: three pictures, a few spoken lines, one video file. Your own templates go beside it.
+kind: voiced
+title: "おやすみ前のひととき"
+language: ja
+voice: default               # a voice of studio.yaml, tts.voices
+style: "safe, old, year 2002, anime screenshot, cel shading, flat color, film grain"
+size: [896, 1152]
+seed: 4400
+characters:
+  yuki:
+    age: 29
+    original: true
+    prompt: "1woman, solo, an adult woman in her late twenties with a mature face, long dark brown hair and a gentle smile, tall adult figure"
+caption: "{title}（テスト用の作品）"
+previews: [1]
+scenes:
+  - prompt: "{style}, {yuki}, wearing a cream cardigan, standing in a doorway of a warm living room in the evening, waving, upper body"
+    lines:
+      - "こんばんは。今日もお疲れさまでした。"
+  - prompt: "{style}, {yuki}, wearing a cream cardigan, pouring tea from a teapot at a low table, warm lamp light, upper body"
+    lines:
+      - "温かいお茶をいれました。"
+      - "ゆっくりしてくださいね。"
+  - prompt: "{style}, {yuki}, wearing a cream cardigan, sitting by a window at night with a book on her lap, soft smile, upper body"
+    lines:
+      - "それでは、おやすみなさい。また明日。"
