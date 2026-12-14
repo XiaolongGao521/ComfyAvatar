@@ -3,13 +3,13 @@
   "motion_style": "Smooth, natural movement in real time. Her face, hair, outfit and the place stay as they are in the first frame.",
   "motion_default": "She shifts her weight, turns her head slightly and smiles, her hair moving gently; the camera slowly pushes in.",
   "poses": [
-    {"id": "stand-front", "shot": "Three-quarter photograph from the front,", "action": "stands relaxed with one hand on her hip, looking at the camera with a slight smile",
+    {"id": "stand-front", "shot": "Three-quarter photograph from the front,", "action": "stands relaxed with one hand on her hip and the other arm loose at her side, looking at the camera with a slight smile",
      "motion": "She shifts her weight from one hip to the other and tilts her head, her smile widening; the camera slowly pushes in."},
-    {"id": "walk-toward", "shot": "Full-body photograph taken from a distance, her whole figure in frame from head to feet with the floor visible below her feet,", "action": "walks toward the camera mid-stride, looking off to one side, not at the camera",
+    {"id": "walk-toward", "shot": "Full-body photograph taken from a distance, her whole figure in frame from head to feet with the floor visible below her feet,", "action": "walks toward the camera mid-stride, her arms swinging naturally at her sides, looking off to one side, not at the camera",
      "motion": "She keeps walking toward the camera with a relaxed stride, her hair and clothes moving with each step; the camera moves backward at her pace."},
     {"id": "walk-away-lookback", "shot": "Photograph taken from behind her,", "action": "walks away from the camera, her head turned to look back over her shoulder",
      "motion": "She walks away slowly, then glances back over her shoulder and smiles; the camera follows a step behind."},
-    {"id": "profile-gaze", "shot": "Side-profile medium shot,", "action": "stands in full profile gazing into the distance, her hair moving in the air",
+    {"id": "profile-gaze", "shot": "Side-profile medium shot,", "action": "stands in full profile gazing into the distance, her arms relaxed at her sides, her hair moving in the air",
      "motion": "A breeze moves her hair as she slowly turns her face toward the camera; the camera stays still."},
     {"id": "hair-tie", "shot": "Medium shot from the front,", "action": "raises both arms to tie her hair into a ponytail, looking at the camera",
      "motion": "She finishes tying her ponytail, lowers her arms and shakes her head lightly; the camera stays still."},
@@ -29,7 +29,7 @@
      "motion": "She slowly turns her face toward the camera and meets it with her eyes; the camera stays still."},
     {"id": "behind-hair", "shot": "Three-quarter photograph taken from behind her,", "action": "stands with her back to the camera, both hands lifting her hair, looking back over her shoulder",
      "motion": "She lets her hair fall from her hands and turns her upper body toward the camera; the camera slowly circles to her side."},
-    {"id": "stretch-up", "shot": "Three-quarter photograph from the front,", "action": "stretches both arms high above her head with her eyes closed and a relaxed smile",
+    {"id": "stretch-up", "shot": "Three-quarter photograph from the front,", "action": "stretches both arms high above her head with her hands clasped, her eyes closed and a relaxed smile",
      "motion": "She lowers her arms from the stretch, opens her eyes and smiles at the camera; the camera stays still."},
     {"id": "kneel", "shot": "Full-body photograph,", "action": "kneels on the ground sitting back on her heels, her hands on her thighs, looking at the camera",
      "motion": "She leans forward slightly and tucks her hair behind one ear, smiling; the camera slowly pushes in."},
@@ -37,7 +37,7 @@
      "motion": "She straightens up, laughing, and brushes her hair back with one hand; the camera stays still."},
     {"id": "spin", "shot": "Full-body action photograph,", "action": "turns in a spin with her hair flying out, laughing, one foot off the ground",
      "motion": "She finishes the spin, her hair and clothes settling, and laughs toward the camera; the camera stays still."},
-    {"id": "look-down", "shot": "Medium shot from a slightly high angle,", "action": "looks down with a soft smile while tucking her hair behind one ear",
+    {"id": "look-down", "shot": "Medium shot from a slightly high angle,", "action": "looks down with a soft smile while tucking her hair behind one ear with one hand, her other hand resting at her waist",
      "motion": "She raises her eyes to the camera and smiles; the camera slowly pushes in."},
     {"id": "wide-off-centre", "shot": "Wide photograph taken from far back, her whole figure small at one side of the frame and the surroundings filling most of the picture,", "action": "stands with one hand in her hair, looking past the camera",
      "motion": "She walks a few slow steps across the frame, one hand in her hair; the camera pans gently to follow."},
@@ -111,7 +111,7 @@
     "beach": {
       "text": "a sandy beach at golden hour",
       "poses": [
-        {"id": "beach-sit", "shot": "Full-body photograph,", "action": "sits on the sand with her legs to one side, the wind in her hair, looking at the camera",
+        {"id": "beach-sit", "shot": "Full-body photograph,", "action": "sits on the sand with her legs to one side, leaning back on one hand, her other hand resting on her knee, the wind in her hair, looking at the camera",
          "motion": "The wind moves her hair as she looks out to the sea and back at the camera, smiling; the camera stays still."},
         {"id": "shoreline-walk", "shot": "Wide photograph taken from the side,", "action": "walks barefoot along the shoreline carrying her sandals in one hand, looking out at the sea",
          "motion": "She keeps walking along the shoreline as small waves reach her feet; the camera tracks beside her."}

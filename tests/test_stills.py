@@ -5,6 +5,7 @@ import copy
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -414,6 +415,19 @@ class ConfigAndShippedFiles(unittest.TestCase):
             self.assertEqual(len(jobs), s["count"], path.name)
             self.assertEqual(warnings, [], path.name)
             self.assertEqual(len({j["prompt"] for j in jobs}), len(jobs), path.name)  # no repeated prompt
+
+    def test_the_look_sets_and_test_picture_place_both_hands(self):
+        """A hand the prompt leaves loose is where an extra hand tends to appear. Close-ups are left out:
+        naming hands there pulls one into the frame."""
+        names = ["first-picture"] + [p.stem for p in sorted((ROOT / "sets").glob("look-*.json"))]
+        for name in names:
+            jobs, _ = stills.plan_jobs(core.load_set(ROOT / "sets" / f"{name}.json"), LIBRARY)
+            for j in jobs:
+                if j["shot"].startswith("Close-up"):
+                    continue
+                words = re.findall(r"\b(hands?|arms?)\b", j["action"])
+                both = any(w.endswith("s") for w in words) or len(words) >= 2
+                self.assertTrue(both, f"{name} {j['pose']}: {j['action']}")
 
     def test_the_looks_share_the_test_persona_body_and_sliders(self):
         demo = json.loads((ROOT / "personas" / "demo.json").read_text(encoding="utf-8"))

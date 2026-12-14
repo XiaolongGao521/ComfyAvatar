@@ -373,13 +373,25 @@ The installer, run on the same laptop on 2026-12-12 (driver 610.74), into a copy
   not been run yet. A set or persona with letters the Windows console
   cannot show (such as "áo yếm") used to stop `avatar.py` with UnicodeEncodeError; they now print
   as "?".
+- Hands (2026-12-13, test copy): the 20 trend pictures again on the same seeds with the sliders lowered
+  (waist -1.0, bust 1.5, hip 1.0) and the prompt saying where both hands go (no hand in the hair; the
+  lotus held by its stem in both hands). All 20 dressed; every picture showed two hands where the
+  prompt put them. Neither run showed an extra or missing hand or arm, and the hands cropped at full
+  size had normal fingers, so this pair cannot show how much the change prevents. What it does show:
+  the lower sliders give a smaller bust, narrower hips and a less cinched waist. The negative prompt
+  does not help here: at CFG 1 it is zeroed and unused. So the sliders stayed at full strength, and
+  every pose of the look sets and the test picture now says where both hands go, close-ups aside
+  (naming hands there pulls one into the frame); so do five library poses (standing, stretching up,
+  profile, looking down, walking toward the camera) and sitting on the sand. A test keeps it so.
+  Made again with the new wording and full sliders: the test picture (seed 7103) and each look set's
+  trend picture as the menu makes it (picture 10, seed 7112). All six dressed, two hands each, in place.
 - The `figure` pack (2026-12-13): with the three sliders taken out of the test copy's ComfyUI,
   `python -m comfyavatar.install get figure` downloaded the bust and hip sliders from Civitai and took the
   waist slider from the Downloads folder, where it had been saved from the browser; all three checksums
   matched and the user's own copy stayed. The installer's download check kept a file with the right
   checksum, deleted one with a wrong checksum, and refused an entry without a checksum or on plain http
-  before downloading. The test picture's prompt, sliders and seed are those of the picture made with the
-  three sliders on seed 7103 (bikini on). Not run: the full `install.ps1` window on a fresh PC with the
+  before downloading. The test picture was made again after its pose got both hands placed (seed 7103,
+  the three sliders): bikini on. Not run: the full `install.ps1` window on a fresh PC with the
   browser sign-in, and the menu's test picture after this change (the graphics card was busy).
 - The setup window was drawn for this PC both ways (a new ComfyUI, and the configured `C:\dev\ComfyUI`
   with its packs shown as installed); on this 1080p screen at 150 % the pack list scrolls.
