@@ -418,12 +418,16 @@ def enter_pressed():
 
 
 def asked_to_skip(path):
-    """Whether the setup window's Skip button was pressed: it makes this file, which is taken away again."""
+    """What the setup window says about the file being waited for. It writes this file, which is taken away
+    again: "skip" (True here), or the folder the user saved the download in. False: nothing yet."""
     try:
+        said = Path(path).read_text(encoding="utf-8").strip()
+        if not said:  # it is being written right now
+            return False
         Path(path).unlink()
-        return True
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return False
+    return True if said == "skip" else said
 
 
 def get_login_file(f, dest, out, label, folder, browser=False, wait=LOGIN_WAIT,
@@ -458,8 +462,13 @@ def get_login_file(f, dest, out, label, folder, browser=False, wait=LOGIN_WAIT,
         if take_download(f, dest, folder, out, label, refused, report, fid):
             out.write(f"  taken from {folder}\n")
             return True
-        if skip():
+        said = skip()
+        if said is True:
             break
+        if said:  # saved in another folder: look there, with the same checks
+            folder, end = Path(said), clock() + wait
+            seen, grown = model_files(folder), arriving(folder)
+            continue
         now = arriving(folder)
         if report and now:
             report("arriving", id=fid, done=now, size=f["size"])
@@ -477,6 +486,14 @@ def get_login_file(f, dest, out, label, folder, browser=False, wait=LOGIN_WAIT,
     return False
 
 
+def turn_of(cat, fid, pack_ids, todo):
+    """0: a file that needs nobody. 1: a sign-in file. 2: a file that is only of use with a sign-in file still to come."""
+    if cat["files"][fid].get("login"):
+        return 1
+    users = [pack_of(cat, p) for p in pack_ids if fid in pack_of(cat, p)["files"]]
+    return 2 if all(p.get("key") in todo and cat["files"][p["key"]].get("login") for p in users) else 0
+
+
 def get(cat, pack_ids, comfy_dir, reuse_dirs=(), app_dir=ROOT, out=None, browser=False, downloads=None, report=None, **login):
     """Install the packs' missing files. Returns the number of files installed. A sign-in file that
     does not arrive is reported and left out. It does not stop the other files, except those that serve
@@ -492,7 +509,9 @@ def get(cat, pack_ids, comfy_dir, reuse_dirs=(), app_dir=ROOT, out=None, browser
         out.write("All model files of these packs are installed.\n")
         return 0
     out.write(f"{len(todo)} model files to get, {human(total)}.\n")
-    todo.sort(key=lambda fid: not cat["files"][fid].get("login"))  # these need the user: ask at once
+    # In a console the files that need the user come first: ask at once. The setup window says from the start which
+    # ones it needs, so there they come after everything that can go on without them, and nothing waits for the user.
+    todo = sorted(todo, key=lambda fid: turn_of(cat, fid, pack_ids, todo) if report else not cat["files"][fid].get("login"))
     tell = report or (lambda event, **data: None)
     tell("files", files=[{"id": fid, "name": cat["files"][fid]["name"], "size": cat["files"][fid]["size"]} for fid in todo])
     left_out, idle = [], []
@@ -662,7 +681,7 @@ def main(argv=None):
     p.add_argument("--browser", action="store_true",
                    help="open the page of a file that needs a Civitai sign-in, and wait for it in the Downloads folder")
     p.add_argument("--events", action="store_true", help="print progress as lines the setup window reads")
-    p.add_argument("--skip-file", help="stop waiting for a sign-in file once this file exists (it is then deleted)")
+    p.add_argument("--skip-file", help="while waiting for a sign-in file, read this one: skip, or the folder the download is in (it is then deleted)")
     p = sub.add_parser("config", help="write config.local.json for this ComfyUI and the installed packs")
     p.add_argument("--comfy-dir", required=True)
     p.add_argument("--python")

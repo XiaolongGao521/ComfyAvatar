@@ -1,8 +1,8 @@
 <#
 ComfyAvatar setup. Double-click "Install ComfyAvatar.cmd" (in the folder above this one) to run it.
 
-It shows one window (window.ps1, window.xaml): where ComfyUI goes, which model packs to download and which
-model files are already on this PC. Install then runs this script a second time, hidden, as the worker
+It shows one window (window.ps1, window.xaml): a guide from the install to the first pictures, where ComfyUI goes,
+which model packs to download and which model files are already on this PC. Install then runs this script a second time, hidden, as the worker
 that does the steps below, and the window shows its progress: uv and Python, ComfyUI, the PyTorch build
 that suits the NVIDIA driver, ComfyUI's packages, the chosen models, config.local.json and a ComfyAvatar
 shortcut on the desktop.
@@ -20,6 +20,7 @@ Without the window (all optional):
   -NoShortcut             no desktop shortcut
   -ListModels             list the model files on this PC and where they are, then stop
 Windows:
+  -Guide                  open the window at Start here (ComfyAvatar.cmd and the desktop shortcut do this)
   -Models                 open the window at its list of installed models
   -InUse                  open the window where the models to use are chosen
   -Preview folder         draw every page of the window into pictures there and stop (for testing)
@@ -35,6 +36,7 @@ param(
     [switch]$Yes,
     [switch]$NoShortcut,
     [switch]$ListModels,
+    [switch]$Guide,
     [switch]$Models,
     [switch]$InUse,
     [string]$Preview,
@@ -211,6 +213,34 @@ function Get-PackState([string]$Comfy) {
     $state
 }
 
+function Test-Installed($Comfy) {
+    # Whether pictures can be made: a ComfyUI with its Python, and the files of one of the picture models.
+    if (-not $Comfy -or -not $Comfy.Python) { return $false }
+    $state = Get-PackState $Comfy.Dir
+    @('stills', 'moss' | Where-Object { $state[$_] -eq 0 }).Count -gt 0
+}
+
+function Get-DriverProblem($Gpu) {
+    # What is wrong with this NVIDIA driver for the PyTorch setup installs, or nothing. The rule of install.py's torch_index.
+    foreach ($entry in $Catalog.torch.indexes) {
+        if ($Gpu.Driver -ge $entry.min_driver -and -not @($entry.not_for | Where-Object { $_ -and $Gpu.Name -like "*$_*" }).Count) { return }
+    }
+    "The driver of your graphics card is too old ($($Gpu.Driver)). Get the new one from NVIDIA, restart the PC and open setup again."
+}
+
+function Get-FolderProblem([string]$Dir) {
+    # Why this folder is a bad home for ComfyAvatar: @{ Kind = 'bad' (setup cannot work here) or 'warn'; Text = ... }, or nothing.
+    $inside = { param($Parent) $Parent -and ("$Dir\").StartsWith($Parent.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }
+    $move = 'Close this window, move the folder to a place like C:\ComfyAvatar, and start setup there.'
+    if (& $inside ([IO.Path]::GetTempPath())) { return @{ Kind = 'bad'; Text = "This is a temporary folder, which Windows empties. $move If it came as a ZIP, extract all of it there." } }
+    try { New-Item -ItemType Directory -Force $Runtime | Out-Null; $probe = Join-Path $Runtime "try-$PID"; [IO.File]::Create($probe, 1, 'DeleteOnClose').Dispose() }
+    catch { return @{ Kind = 'bad'; Text = "Windows does not let setup write in this folder. $move" } }
+    foreach ($name in @('OneDrive', 'OneDriveConsumer', 'OneDriveCommercial')) {
+        if (& $inside ([Environment]::GetEnvironmentVariable($name))) { return @{ Kind = 'warn'; Text = "This folder is in OneDrive, which would upload every model to the cloud. $move" } }
+    }
+    if ($Dir.Length -gt 110) { return @{ Kind = 'warn'; Text = "This folder's path is long ($($Dir.Length) characters), and Windows may refuse some files. $move" } }
+}
+
 function Get-DownloadBytes([string[]]$PackIds, [string]$Comfy, $Have = @{}) {
     # What these packs still download. $Have: file id -> a copy of the file on this PC, which is used instead.
     $seen = @{}
@@ -365,7 +395,7 @@ try {
         if ($ComfyDir) { $again += @('-ComfyDir', $ComfyDir) }
         if ($Reuse) { $again += @('-Reuse', (($Reuse -join '|') + '|')) }
         if ($Theme) { $again += @('-Theme', $Theme) }
-        foreach ($name in @('NewComfy', 'NoShortcut', 'Models', 'InUse')) { if (Get-Variable $name -ValueOnly) { $again += "-$name" } }
+        foreach ($name in @('NewComfy', 'NoShortcut', 'Guide', 'Models', 'InUse')) { if (Get-Variable $name -ValueOnly) { $again += "-$name" } }
         Write-Host 'Opening ComfyAvatar setup...'
         $ready = New-Object Threading.EventWaitHandle($false, 'ManualReset', 'Local\ComfyAvatar-window-ready')
         $window = Start-Process -FilePath $PowerShellExe -ArgumentList (($again | ForEach-Object { Format-Arg $_ }) -join ' ') -WorkingDirectory $App -WindowStyle Hidden -PassThru
@@ -390,8 +420,11 @@ try {
 
     if ($windowed) {
         . (Join-Path $PSScriptRoot 'window.ps1')
+        . (Join-Path $PSScriptRoot 'guide.ps1')
+        # A first visit starts at the guide; someone who has ComfyAvatar and opens setup again wants to change something.
+        $page = if ($Models) { 'models' } elseif ($InUse) { 'use' } elseif ($Guide) { 'guide' } elseif ($Packs -or $ComfyDir -or $NewComfy -or (Test-Installed $configured)) { 'choose' } else { 'guide' }
         $start = @{ Gpu = $gpu; RamGB = $ramGB; Mode = $mode; ExistingDir = $existing; Packs = $Packs; Reuse = @($Reuse)
-                    NoShortcut = [bool]$NoShortcut; Page = $(if ($Models) { 'models' } elseif ($InUse) { 'use' } else { 'choose' }); Theme = $Theme; Preview = $Preview }
+                    NoShortcut = [bool]$NoShortcut; Page = $page; Theme = $Theme; Preview = $Preview }
         exit (Show-Setup $start)
     }
     if ($ListModels) {
@@ -462,6 +495,9 @@ try {
         $py = Install-ComfyUI $uv $gpu
     }
 
+    # The settings already now: whoever closes setup during the downloads can use what has arrived.
+    Invoke-Native $py @('-m', 'comfyavatar.install', 'config', '--comfy-dir', $comfy, '--python', $py) 'Writing the settings'
+
     Write-Step 'models' $(if ($packList) { "Getting the models: $($packList -join ', ')" } else { 'No model packs chosen' })
     if ($packList) {
         $more = @()
@@ -486,7 +522,7 @@ try {
     Invoke-Native $py @('-m', 'comfyavatar.install', 'status', '--comfy-dir', $comfy) 'Listing the packs'
     Write-Host ''
     Write-Host 'ComfyAvatar is installed.' -ForegroundColor Green
-    Write-Host 'Start it with the ComfyAvatar shortcut on the desktop (or ComfyAvatar.cmd in this folder).'
+    Write-Host 'Start it with the ComfyAvatar shortcut on the desktop (or ComfyAvatar.cmd in this folder): the window shows what to do next.'
     Write-Host 'Run "Install ComfyAvatar" again at any time to add model packs.'
     Write-Log 'setup finished'
     Send-Event 'finished' @{ comfy = $comfy }

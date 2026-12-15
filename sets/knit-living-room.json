@@ -1,5 +1,6 @@
 {
   "name": "knit-living-room",
+  "title": "Knitwear in the living room",
   "persona": "personas/example.json",
   "count": 24,
   "seed": 3000,

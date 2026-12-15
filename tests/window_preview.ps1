@@ -43,6 +43,8 @@ function Write-Preview([string]$Folder) {
         $Window.ShowActivated = $false
         $Window.Show()
 
+        $S.Settings = @{ comfy_dir = 'C:\ComfyAvatar\ComfyUI'; port = 8189; profile = 'z-image' }
+        $S.Sets = 'C:\ComfyAvatar\ComfyUI\output\sets'
         $S.Scan = @{}   # still looking
         Update-Choose; Show-Scanning; Show-Page 'choose'
         Save-Page '1-choose-looking'
@@ -58,6 +60,15 @@ function Write-Preview([string]$Folder) {
         Save-Page '3-choose-models'
         $W.PageChoose.ScrollToEnd()
         Save-Page '4-choose-options'
+        Show-Page 'guide'
+        Save-Page '15-guide-welcome'
+        $S.Online = $false
+        $S.Folder = @{ Kind = 'warn'; Text = 'This folder is in OneDrive, which would upload every model to the cloud. Close this window, move the folder to a place like C:\ComfyAvatar, and start setup there.' }
+        Update-Guide
+        Save-Page '16-guide-trouble'
+        $S.Online = $true
+        $S.Folder = $null
+        Show-Page 'choose'
         $W.PageChoose.ScrollToTop()
         $W.ComfyHave.IsChecked = $true
         $W.HaveDir.Text = 'D:\Pictures'
@@ -114,6 +125,36 @@ function Write-Preview([string]$Folder) {
         Show-End
         Save-Page '10-finish'
         Remove-Item function:Get-PackState
+        $S.Ready = $true
+        $S.ReadyPacks = @('Realistic photos')
+        Show-Page 'guide'
+        $S.AskStop = $false
+        $S.Making = @{ Step = 'first'; Began = Get-Date }
+        Read-MakingLine 'set "first-picture": 1 pictures, 0 already there, 1 to make -> C:\sets\first-picture'
+        Set-Shown $W.FirstBar $true
+        Update-Guide
+        Save-Page '17-guide-first'
+        $S.Making = @{ Step = 'set'; Began = Get-Date; Todo = 0; Made = 0 }
+        $S.FirstMade = $true
+        $S.GuideOpen = 'set'
+        Set-Shown $W.FirstBar $false
+        Set-Shown $W.SetBar $true
+        foreach ($line in @('set "day-out": 4 pictures, 0 already there, 4 to make -> C:\sets\day-out', 'chunk 1: 4 pictures', '  31.2s  001-a_00001_.png', '  29.8s  002-b_00001_.png')) { Read-MakingLine $line }
+        Update-Guide
+        Save-Page '18-guide-set'
+        Set-Shown $W.SetBar $false
+        $S.Making = $null
+        $S.Lines.Add('torch.OutOfMemoryError: Allocation on device')
+        Show-Trouble 'The picture was not made' (Get-Advice 'ComfyUI failed')
+        $S.GuideOpen = 'own'
+        $S.HelpOpen = 1
+        Update-Help
+        $S.GuidePicked = $true
+        Update-Guide
+        Save-Page '19-guide-own'
+        $W.PageGuide.ScrollToEnd()
+        Save-Page '20-guide-questions'
+        $S.Ready = $false
         $S.Outcome = 'failed'
         $S.Problem = 'could not download qwen3.5_9b_int8_convrot.safetensors: the connection failed (timed out). Run the installer again to go on from 4.3 GB.'
         Show-End

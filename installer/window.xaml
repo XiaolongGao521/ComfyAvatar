@@ -513,6 +513,76 @@
     </Style>
 
     <!-- The rows window.ps1 makes -->
+    <!-- The line of a step that opens and closes it -->
+    <Style x:Key="GuideHead" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent" MinHeight="28"><ContentPresenter VerticalAlignment="Center"/></Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <DataTemplate x:Key="GuideStep">
+      <Border Style="{StaticResource Row}" Padding="16,14,16,14">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="42"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Border x:Name="Dot" Width="28" Height="28" CornerRadius="14" BorderThickness="1" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Grid>
+              <TextBlock x:Name="Num" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <TextBlock x:Name="Tick" Style="{StaticResource Icon}" Text="&#xE73E;" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="Done"/>
+            </Grid>
+          </Border>
+          <StackPanel Grid.Column="1">
+            <Button x:Name="Head" Style="{StaticResource GuideHead}">
+              <DockPanel>
+                <TextBlock x:Name="Arrow" DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                <TextBlock x:Name="State" DockPanel.Dock="Right" Style="{StaticResource Second}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="Title" Style="{StaticResource Strong}" FontSize="15" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Button>
+            <StackPanel x:Name="Open">
+              <TextBlock x:Name="About" Style="{StaticResource Second}" Margin="0,2,0,0"/>
+              <Border x:Name="Body" Margin="0,12,0,4"/>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="CheckRow">
+      <DockPanel Margin="0,0,0,8">
+        <TextBlock x:Name="Mark" Style="{StaticResource Icon}" Margin="0,2,9,0"/>
+        <Button x:Name="Fix" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0"/>
+        <TextBlock x:Name="Text" Style="{StaticResource Second}" FontSize="14" LineHeight="20"/>
+      </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="HelpRow">
+      <Border Style="{StaticResource Row}" Padding="16,10">
+        <StackPanel>
+          <Button x:Name="Head" Style="{StaticResource GuideHead}">
+            <DockPanel>
+              <TextBlock x:Name="Arrow" DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+              <TextBlock x:Name="Title" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Button>
+          <StackPanel x:Name="Open" Margin="0,4,0,6">
+            <TextBlock x:Name="Answer" Style="{StaticResource Second}" FontSize="14" LineHeight="20"/>
+            <Button x:Name="Do" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
     <DataTemplate x:Key="PackRow">
       <Border Style="{StaticResource Row}">
         <Grid>
@@ -591,9 +661,12 @@
             </DockPanel>
             <ProgressBar x:Name="Bar" Height="3" Margin="0,6,0,0" Visibility="Collapsed"/>
           </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-            <Button x:Name="Open" Content="Open the page"/>
-            <Button x:Name="Skip" Content="Skip" Margin="8,0,0,0"/>
+          <StackPanel Grid.Column="1" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="Open" Content="Open the page"/>
+              <Button x:Name="Skip" Content="Skip" Margin="8,0,0,0"/>
+            </StackPanel>
+            <Button x:Name="Elsewhere" Content="I saved it somewhere else" Style="{StaticResource Link}" HorizontalAlignment="Right" Margin="0,8,0,0"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -744,6 +817,8 @@
           <TextBlock Text="ComfyAvatar" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="11,0,0,1"/>
         </StackPanel>
         <StackPanel DockPanel.Dock="Top">
+          <RadioButton x:Name="NavGuide" Style="{StaticResource Nav}" Tag="&#xE80F;" Content="Start here"/>
+          <Border Height="1" Background="{DynamicResource Stroke}" Margin="11,10"/>
           <RadioButton x:Name="NavChoose" Style="{StaticResource Nav}" Tag="&#xE9D5;" Content="Choose"/>
           <RadioButton x:Name="NavInstall" Style="{StaticResource Nav}" Tag="&#xE896;" Content="Install"/>
           <RadioButton x:Name="NavFinish" Style="{StaticResource Nav}" Tag="&#xE7C1;" Content="Finish"/>
@@ -765,6 +840,89 @@
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
+
+      <!-- Start here -->
+      <ScrollViewer x:Name="PageGuide" Style="{StaticResource Page}" Visibility="Collapsed">
+        <StackPanel Margin="36,28,36,28" MaxWidth="820">
+          <TextBlock x:Name="GuideTitle" Style="{StaticResource Heading}"/>
+          <TextBlock x:Name="GuideLead" Style="{StaticResource Second}" FontSize="14" LineHeight="20" Margin="0,6,0,0"/>
+
+          <Border x:Name="GuideNote" CornerRadius="6" Background="{DynamicResource DangerSoft}" Padding="16,12" Margin="0,18,0,0" Visibility="Collapsed">
+            <StackPanel>
+              <TextBlock x:Name="GuideNoteTitle" Style="{StaticResource Strong}" AutomationProperties.LiveSetting="Assertive"/>
+              <TextBlock x:Name="GuideNoteText" TextWrapping="Wrap" LineHeight="20" Margin="0,2,0,0"/>
+              <Button x:Name="GuideLogToggle" Content="Show details" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+              <TextBox x:Name="GuideLog" Visibility="Collapsed" Height="Auto" MinHeight="90" MaxHeight="230" Margin="0,8,0,0" Padding="10,8" IsReadOnly="True" VerticalContentAlignment="Stretch"
+                       Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap"
+                       AutomationProperties.Name="Details" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource List}" Margin="0,20,0,0"><StackPanel x:Name="GuideRows"/></Border>
+
+          <TextBlock Text="Questions" Style="{StaticResource Section}"/>
+          <Border Style="{StaticResource List}"><StackPanel x:Name="HelpRows"/></Border>
+
+          <!-- What is inside the steps: window.ps1 moves each of these into its step -->
+          <Grid x:Name="GuideBodies" Visibility="Collapsed">
+            <StackPanel x:Name="BodyInstall">
+              <StackPanel x:Name="GuideChecks"/>
+              <TextBlock x:Name="GuideGets" Style="{StaticResource Second}" Margin="0,4,0,0"/>
+            </StackPanel>
+            <StackPanel x:Name="BodyFirst">
+              <TextBlock x:Name="FirstText" FontSize="14" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              <ProgressBar x:Name="FirstBar" IsIndeterminate="True" Margin="0,10,0,0" Visibility="Collapsed" AutomationProperties.Name="Making the picture"/>
+              <Border x:Name="FirstFrame" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Stroke}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed">
+                <Image x:Name="FirstImage" MaxHeight="340" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="The first picture"/>
+              </Border>
+            </StackPanel>
+            <StackPanel x:Name="BodySet">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="140"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                  <TextBlock Text="Photoset" Style="{StaticResource Second}" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="SetPick" AutomationProperties.Name="Photoset"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="Pictures" Style="{StaticResource Second}" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="SetCount" AutomationProperties.Name="How many pictures"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock x:Name="SetText" FontSize="14" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+              <ProgressBar x:Name="SetBar" Margin="0,10,0,0" Visibility="Collapsed" AutomationProperties.Name="Making the photoset"/>
+              <Border x:Name="SetFrame" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Stroke}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed">
+                <Image x:Name="SetImage" MaxHeight="340" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="The newest picture of the set"/>
+              </Border>
+            </StackPanel>
+            <StackPanel x:Name="BodyOwn">
+              <DockPanel Margin="0,0,0,0">
+                <TextBlock Text="1" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="Click Open ComfyUI, at the bottom right. Its page opens in your browser after about a minute. A black window opens too: leave it open."/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,0">
+                <TextBlock Text="2" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock x:Name="OwnFlow" Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}"/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,0">
+                <TextBlock Text="3" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="Write what the picture should show in the box called Prompt."/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,0">
+                <TextBlock Text="4" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="Click Run. The picture appears at the right of the page when it is done."/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,0">
+                <TextBlock Text="5" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="Finished? Close the black window."/>
+              </DockPanel>
+              <TextBlock x:Name="OwnText" Style="{StaticResource Second}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
 
       <!-- Choose -->
       <ScrollViewer x:Name="PageChoose" Style="{StaticResource Page}">
@@ -860,6 +1018,22 @@
             <StackPanel>
               <TextBlock x:Name="SignInTitle" Style="{StaticResource Strong}" FontSize="15"/>
               <TextBlock x:Name="SignInText" Style="{StaticResource Second}" Margin="0,4,0,0"/>
+              <DockPanel Margin="0,12,0,0">
+                <TextBlock Text="1" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="Click Open the page. Your browser shows the file's page on Civitai."/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,0">
+                <TextBlock Text="2" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="Sign in there. No account yet? Make one, it is free."/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,0">
+                <TextBlock Text="3" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="Click Download on that page, and let the browser save the file as usual."/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,0">
+                <TextBlock Text="4" Style="{StaticResource Strong}" FontSize="14" Width="22"/>
+                <TextBlock Style="{StaticResource Second}" FontSize="14" LineHeight="20" Foreground="{DynamicResource Text}" Text="That is all. Setup sees the file arrive and goes on by itself."/>
+              </DockPanel>
               <StackPanel x:Name="SignInRows"/>
             </StackPanel>
           </Border>
@@ -882,16 +1056,6 @@
           </DockPanel>
           <TextBlock x:Name="EndText" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,10,0,0"/>
           <Border x:Name="EndList" Style="{StaticResource List}" Margin="0,20,0,0"><StackPanel x:Name="EndRows"/></Border>
-
-          <StackPanel x:Name="TestPanel">
-            <TextBlock Text="Test picture" Style="{StaticResource Section}"/>
-            <TextBlock x:Name="TestText" Style="{StaticResource Second}" AutomationProperties.LiveSetting="Polite"/>
-            <ProgressBar x:Name="TestBar" IsIndeterminate="True" Margin="0,12,0,0" Visibility="Collapsed"/>
-            <Button x:Name="TestGo" Content="Make a test picture" HorizontalAlignment="Left" Margin="0,12,0,0"/>
-            <Border x:Name="TestFrame" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Stroke}" HorizontalAlignment="Left" Margin="0,14,0,0" Visibility="Collapsed">
-              <Image x:Name="TestImage" MaxHeight="380" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="The test picture"/>
-            </Border>
-          </StackPanel>
 
           <TextBox x:Name="EndLog" Visibility="Collapsed" MaxHeight="230" Height="Auto" MinHeight="90" Margin="0,18,0,0" Padding="10,8" IsReadOnly="True"
                    Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}" VerticalContentAlignment="Stretch" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap"

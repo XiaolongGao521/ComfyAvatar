@@ -1,6 +1,6 @@
 # The setup window. install.ps1 dot-sources this file and calls Show-Setup; its functions and variables are in reach here.
 #
-# The window itself installs nothing: Install starts "install.ps1 -Yes -Events ..." hidden, reads its output line by
+# guide.ps1 is the page Start here and what it starts. The window itself installs nothing: Install starts "install.ps1 -Yes -Events ..." hidden, reads its output line by
 # line and draws it. Everything slow (that worker, the look for model files, the test picture) runs beside the window,
 # and one timer (Watch-Work) collects what they have to say, so the window never hangs.
 
@@ -129,6 +129,7 @@ function Start-Beside([string]$Exe, [string[]]$Arguments, [scriptblock]$OnLine, 
     $info.RedirectStandardError = $true
     $info.StandardOutputEncoding = New-Object Text.UTF8Encoding $false
     $info.StandardErrorEncoding = New-Object Text.UTF8Encoding $false
+    $info.EnvironmentVariables['COMFYAVATAR_WINDOW'] = "$PID"   # it ends when this window does: see Start-Native
     $p = [Diagnostics.Process]::Start($info)
     $p.StandardInput.Close()   # nobody is there to answer a question
     $S.Job = @{ Process = $p; OnLine = $OnLine; OnExit = $OnExit; Ended = $null
@@ -209,6 +210,8 @@ function Use-Scan {
         }
     }
     Show-Scanning
+    Read-ComfyChoice
+    Set-FittingPacks
     Update-Choose
     Update-Models
 }
@@ -249,7 +252,7 @@ function Initialize-Choose {
         $row.Wanted = $row.Check.IsChecked
         $row.Check.Tag = $pack.id
         # Checked and Unchecked, not Click: a screen reader ticks a box without a click.
-        $ticked = { if (-not $S.Filling) { $S.Rows[$this.Tag].Wanted = $this.IsChecked; Update-Choose } }
+        $ticked = { if (-not $S.Filling) { $S.Touched = $true; $S.LeftOut = @(); $S.Rows[$this.Tag].Wanted = $this.IsChecked; Update-Choose } }
         $row.Check.add_Checked($ticked)
         $row.Check.add_Unchecked($ticked)
         $row.Files.add_Click({ Show-Page 'models' })
@@ -261,10 +264,13 @@ function Initialize-Choose {
     $W.ComfyNew.IsChecked = $S.Start.Mode -eq 'new'
     $W.ComfyHave.IsChecked = $S.Start.Mode -ne 'new'
     $S.Filling = $false
-    $warning = if (-not $S.Start.Gpu) { $NoGpuText }
-               elseif ($App.Length -gt 110) { "This folder's path is long ($($App.Length) characters), and Windows may refuse some files. Move the folder closer to the drive, for example C:\ComfyAvatar, and run setup there." }
-    Set-Words $W.BlockerText "$warning"
-    Set-Shown $W.Blocker ([bool]$warning)
+}
+
+function Show-Blocker {
+    # What is wrong with this PC or folder, also on the page of choices. The guide has the buttons for it.
+    $wrong = @(Get-Checks | Where-Object { $_.Kind -ne 'good' } | ForEach-Object { $_.Text })
+    Set-Words $W.BlockerText (Join-Path2 ($wrong -join "`n"))
+    Set-Shown $W.Blocker ($wrong.Count -gt 0)
 }
 
 function Read-ComfyChoice {
@@ -324,7 +330,8 @@ function Update-Choose {
     $W.ChooseTitle.Text = if ($anyInstalled) { 'Change your ComfyAvatar setup' } else { 'Set up ComfyAvatar' }
     Update-FoundRows $goal
     $S.InstalledNow = @($Catalog.packs | Where-Object { $state[$_.id] -eq 0 } | ForEach-Object { $_.id })
-    Update-Foot
+    Show-Blocker
+    if ($S.Page -eq 'guide') { Update-Guide } else { Update-Foot }
 }
 
 function Update-FoundRows([string]$Goal) {
@@ -348,8 +355,11 @@ function Update-FoundRows([string]$Goal) {
 
 function Find-Obstacle {
     # Why Install cannot start yet, or nothing.
-    if (-not $S.Start.Gpu) { return 'An NVIDIA graphics card is needed.' }
+    if ($S.Making) { return 'Pictures are being made. Wait until they are done, or stop them on Start here.' }
+    if ($S.Job -and $S.Phase -ne 'install') { return 'One moment...' }
     if (-not $S.Dir) { return 'Choose the ComfyUI folder first.' }
+    $bad = @(Get-Checks | Where-Object { $_.Kind -eq 'bad' })
+    if ($bad) { return $bad[0].Short }
     if ((Test-FirstScan) -and $W.UseFound.IsChecked) { return 'Looking for model files on this PC...' }
     Get-SpaceProblem (Get-DriveNeeds (Get-Ticked) $S.Dir ([bool]$W.ComfyNew.IsChecked) (Get-Copies))
 }
@@ -358,8 +368,8 @@ function Find-Obstacle {
 
 function Show-Page([string]$Page) {
     $S.Page = $Page
-    $pages = @{ choose = $W.PageChoose; install = $W.PageInstall; finish = $W.PageFinish; use = $W.PageUse; models = $W.PageModels }
-    $navs = @{ choose = $W.NavChoose; install = $W.NavInstall; finish = $W.NavFinish; use = $W.NavUse; models = $W.NavModels }
+    $pages = @{ guide = $W.PageGuide; choose = $W.PageChoose; install = $W.PageInstall; finish = $W.PageFinish; use = $W.PageUse; models = $W.PageModels }
+    $navs = @{ guide = $W.NavGuide; choose = $W.NavChoose; install = $W.NavInstall; finish = $W.NavFinish; use = $W.NavUse; models = $W.NavModels }
     foreach ($key in $pages.Keys) { Set-Shown $pages[$key] ($key -eq $Page) }
     $W.NavChoose.IsEnabled = $S.Phase -ne 'install'
     $W.NavInstall.IsEnabled = $S.Phase -eq 'install'
@@ -372,6 +382,8 @@ function Show-Page([string]$Page) {
     }
     if ($Page -eq 'models') { Update-Models; Update-Scan }
     if ($Page -eq 'use') { Update-UseData }
+    if ($Page -eq 'guide') { Update-GuideState; Update-Guide }
+    if ($Page -eq 'choose') { Update-Place; Show-Blocker }
     Update-Foot
 }
 
@@ -391,12 +403,11 @@ function Set-Foot([string]$Title, [string]$Text, [string]$Third, [string]$Second
 
 function Update-Foot {
     switch ($S.Page) {
+        'guide' { $f = @(Get-GuideFoot); Set-Foot $f[0] $f[1] '' $f[2] $f[3] $f[4] }
         'choose' {
             $why = Find-Obstacle
             $goal = if ($S.Dir) { $S.Dir } else { $NewComfyDir }
-            $new = [bool]$W.ComfyNew.IsChecked
-            $bytes = Get-DownloadBytes (Get-Ticked) $goal (Get-Copies)
-            if ($new -and -not (Test-NewComfyReady)) { $bytes += 3 * $GB }   # PyTorch and the packages, as they are sent
+            $bytes = Get-Bytes
             $drive = [IO.Path]::GetPathRoot($goal)
             $title = if ($bytes -gt 0) { "$(Format-GB $bytes) to download" } else { 'Nothing to download' }
             Set-Foot $title $(if ($why) { $why } else { "$(Format-GB (Get-FreeBytes $goal)) free on $($drive.TrimEnd('\'))" }) '' 'Cancel' 'Install' (-not $why)
@@ -404,11 +415,11 @@ function Update-Foot {
         'install' {
             if ($S.Stopping) { Set-Foot 'Stopping...' '' '' '' '' }
             elseif ($S.AskStop) { Set-Foot 'Stop the installation?' 'What has arrived is kept. Setup goes on from there next time.' '' 'Stop' 'Keep going' }
-            else { Set-Foot '' 'You can keep using the PC. Closing this window stops the installation.' '' 'Stop' '' }
+            else { Set-Foot '' 'You can keep using the PC. It does not go to sleep meanwhile. Closing this window stops the installation.' '' 'Stop' '' }
         }
         'finish' {
             $log = if ($S.LogPath) { 'Open log' } else { '' }
-            if ($S.Outcome -eq 'done') { Set-Foot '' '' $log 'Close' 'Open ComfyAvatar' (-not $S.Job) }
+            if ($S.Outcome -eq 'done') { Set-Foot '' '' $log 'Close' $(if ($S.CanTest -and -not $S.FirstMade) { 'Make my first picture' } else { 'Next' }) (-not $S.Job) }
             else { Set-Foot '' '' $log 'Close' $(if ($S.Outcome -eq 'stopped') { 'Continue' } else { 'Try again' }) }
         }
         'use' {
@@ -429,10 +440,11 @@ function Update-Foot {
 
 function Invoke-First {
     switch ($S.Page) {
+        'guide' { Invoke-GuideFirst }
         'choose' { Start-Install }
         'install' { $S.AskStop = $false; $S.CloseAfter = $false; Update-Foot }
         'finish' {
-            if ($S.Outcome -eq 'done') { Start-Process -FilePath (Join-Path $App 'ComfyAvatar.cmd') -WorkingDirectory $App; $Window.Close() }
+            if ($S.Outcome -eq 'done') { $go = $S.CanTest -and -not $S.FirstMade; Show-Page 'guide'; if ($go) { Start-Making 'first' } }
             else { Start-Install }
         }
         'use' { $S.CloseSaved = $S.AskSave; $S.AskSave = $false; Invoke-Use (Get-UseChanges) }
@@ -442,6 +454,7 @@ function Invoke-First {
 
 function Invoke-Second {
     switch ($S.Page) {
+        'guide' { Invoke-GuideSecond }
         'install' {
             if (-not $S.AskStop) { $S.AskStop = $true; Update-Foot; [void]$W.First.Focus(); return }
             $S.Stopping = $true
@@ -479,6 +492,7 @@ function Start-Install {
     Initialize-Progress $ticked $new
     Start-Beside $PowerShellExe $setup { param($line) Read-WorkerLine $line } { param($code) Complete-Install $code }
     $S.Phase = 'install'
+    Set-Awake $true
     Show-Page 'install'
 }
 
@@ -511,16 +525,24 @@ function Initialize-Progress([string[]]$Ticked, [bool]$New) {
     $S.SignIns = [ordered]@{}
     $W.SignInRows.Children.Clear()
     $todo = @($Catalog.packs | Where-Object { $Ticked -contains $_.id } | ForEach-Object { $_.files } | Select-Object -Unique | Where-Object { -not (Test-Model $_ $S.Dir) })
-    foreach ($id in (@($todo | Where-Object { $Catalog.files.$_.login }) + @($todo | Where-Object { -not $Catalog.files.$_.login }))) { Add-FileRow $id ([bool]$have[$id]) }   # in the worker's order
+    foreach ($turn in 0, 1, 2) { foreach ($id in $todo) { if ((Get-Turn $id $Ticked $todo) -eq $turn) { Add-FileRow $id ([bool]$have[$id]) } } }   # in the worker's order
     $S.Steps.models.Detail.Text = if ($S.Files.Count) { Format-Count $S.Files.Count 'file' } else { 'nothing to get' }
     Set-Shown $W.SignIn ($S.SignIns.Count -gt 0)
     $many = $S.SignIns.Count -gt 1
-    $W.SignInTitle.Text = if ($many) { "You download $($S.SignIns.Count) of the files yourself" } else { 'You download one of the files yourself' }
-    $W.SignInText.Text = "Civitai gives $(if ($many) { 'them' } else { 'it' }) only to signed-in accounts, and setup never asks for your password. Open the page, sign in (a free account is enough) " +
-        "and download the file. Setup takes it from your Downloads folder. You can do this now, while the rest installs."
+    $W.SignInTitle.Text = if ($many) { "$($S.SignIns.Count) files need a click from you" } else { 'One file needs a click from you' }
+    $W.SignInText.Text = "The website Civitai gives $(if ($many) { 'them' } else { 'it' }) only to people with an account. Setup never asks for your password. " +
+        "Do this now or later: the rest installs meanwhile. Or skip it: everything else works without."
+    $S.NeedsUser = ''
     $W.Stage.Text = 'Starting...'
     $W.InstallTitle.Text = if ($S.InstalledNow) { 'Updating ComfyAvatar' } else { 'Installing ComfyAvatar' }
     Update-Progress
+}
+
+function Get-Turn([string]$Id, [string[]]$Ticked, [string[]]$Todo) {
+    # When the worker comes to this file. The rule of install.py's turn_of: the files that need the user wait for nobody.
+    if ($Catalog.files.$Id.login) { return 1 }
+    $users = @($Catalog.packs | Where-Object { $Ticked -contains $_.id -and $_.files -contains $Id })
+    if (@($users | Where-Object { -not ($_.key -and $Todo -contains $_.key -and $Catalog.files.($_.key).login) }).Count) { 0 } else { 2 }
 }
 
 function Add-FileRow([string]$Id, [bool]$Have) {
@@ -541,7 +563,7 @@ function Add-FileRow([string]$Id, [bool]$Have) {
 }
 
 function Add-SignInRow([string]$Id, $File) {
-    $row = New-Row 'SignInRow' @('Name', 'Pick', 'StateIcon', 'StateText', 'Bar', 'Open', 'Skip')
+    $row = New-Row 'SignInRow' @('Name', 'Pick', 'StateIcon', 'StateText', 'Bar', 'Open', 'Skip', 'Elsewhere')
     $row.Name.Text = $File.name
     $row.Name.ToolTip = $File.name
     Set-Words $row.Pick "$($File.pick)"
@@ -549,11 +571,13 @@ function Add-SignInRow([string]$Id, $File) {
     $row.StateText.Text = "Not downloaded yet, $(Format-GB $File.size)."
     $row.State = 'open'
     $row.Size = [double]$File.size
-    foreach ($b in @($row.Open, $row.Skip)) { $b.Tag = $Id }
+    foreach ($b in @($row.Open, $row.Skip, $row.Elsewhere)) { $b.Tag = $Id }
     [Windows.Automation.AutomationProperties]::SetName($row.Open, "Open the page of $($File.name)")
     [Windows.Automation.AutomationProperties]::SetName($row.Skip, "Skip $($File.name)")
     $row.Open.add_Click({ Open-SignInPage $this.Tag })
     $row.Skip.add_Click({ Skip-SignIn $this.Tag })
+    [Windows.Automation.AutomationProperties]::SetName($row.Elsewhere, "I saved $($File.name) somewhere else")
+    $row.Elsewhere.add_Click({ Find-SignInFile $this.Tag })
     $S.SignIns[$Id] = $row
     Add-Row $W.SignInRows $row
 }
@@ -576,8 +600,38 @@ function Skip-SignIn([string]$Id) {
     $row.State = 'skip'
     $row.Skip.IsEnabled = $false
     Set-Shown $row.Bar $false
+    $row.Elsewhere.IsEnabled = $false
     Set-SignIn $Id 'skip' 'Skipped. Run setup again whenever you want it.'
-    if ($S.FileNow -eq $Id) { [IO.File]::WriteAllText($S.SkipFile, '') }   # the worker is waiting for this one now
+    if ($S.FileNow -eq $Id) { Send-Answer 'skip' }
+}
+
+function Send-Answer([string]$Text) {
+    # To the worker, which is waiting for a sign-in file now: skip, or the folder the file is in.
+    $S.NeedsUser = ''
+    [IO.File]::WriteAllText($S.SkipFile, $Text, (New-Object Text.UTF8Encoding $false))
+}
+
+function Find-SignInFile([string]$Id) {
+    # The user points at the file where the browser put it. The worker still checks it like any other.
+    $f = $Catalog.files.$Id
+    $d = New-Object Microsoft.Win32.OpenFileDialog
+    $d.Title = "Choose the file $($f.name)"
+    $d.Filter = "Model files|*$([IO.Path]::GetExtension($f.name))"
+    if (-not $d.ShowDialog($Window)) { return }
+    Use-SignInFile $Id $d.FileName
+}
+
+function Use-SignInFile([string]$Id, [string]$Path) {
+    $f = $Catalog.files.$Id
+    $row = $S.SignIns[$Id]
+    $stem = [IO.Path]::GetFileNameWithoutExtension($f.name)
+    if (-not (Split-Path $Path -Leaf).StartsWith($stem) -or (Get-Item -LiteralPath $Path).Length -ne [int64]$f.size) {
+        Set-SignIn $Id 'warn' "$(Split-Path $Path -Leaf) is another file, or not complete. Setup needs $($f.name), $(Format-GB $f.size)."
+        return
+    }
+    $row.From = Split-Path $Path
+    Set-SignIn $Id 'good' "Found in $($row.From). Setup takes it from there."
+    if ($S.FileNow -eq $Id) { Send-Answer $row.From }
 }
 
 function Read-WorkerLine([string]$Line) {
@@ -630,6 +684,7 @@ function Set-File([string]$Id, [string]$State) {
     if (-not $S.Files.Contains($Id)) { return }
     $row = $S.Files[$Id]
     $row.State = $State
+    if ($S.NeedsUser -eq $Id) { $S.NeedsUser = '' }
     Set-Shown $row.Bar ($State -eq 'active')
     if ($State -eq 'active') {
         $S.FileNow = $Id
@@ -668,10 +723,13 @@ function Wait-SignIn([string]$Id) {
     # The worker has come to this file and it is not in the Downloads folder yet.
     if (-not $S.SignIns.Contains($Id)) { return }
     $row = $S.SignIns[$Id]
-    $W.Stage.Text = "Waiting for you to download $($Catalog.files.$Id.name)"
+    $W.Stage.Text = "Waiting for you: download $($Catalog.files.$Id.name) as shown below, or click Skip"
     Set-Shown $S.Files[$Id].Bar $false
     $S.Files[$Id].Detail.Text = 'waiting for you'
-    if ($row.State -eq 'skip') { [IO.File]::WriteAllText($S.SkipFile, ''); return }
+    if ($row.State -eq 'skip') { Send-Answer 'skip'; return }
+    if ($row.From) { Send-Answer $row.From; return }
+    $S.NeedsUser = $Id
+    if (-not $Window.IsActive) { [Media.SystemSounds]::Exclamation.Play() }   # the line in the taskbar turns yellow too
     $W.PageInstall.ScrollToTop()
     if (-not $row.Opened) { Open-SignInPage $Id }
 }
@@ -685,6 +743,7 @@ function Watch-Downloads {
     foreach ($f in $files) { if ($f.Extension -match '^\.(crdownload|part|partial|download|opdownload)$' -and $f.LastWriteTime -gt $S.Began) { $coming += $f.Length } }
     foreach ($id in $waiting) {
         $row = $S.SignIns[$id]
+        if ($row.From) { continue }
         $name = $Catalog.files.$id.name
         $stem = [IO.Path]::GetFileNameWithoutExtension($name)
         $there = @($files | Where-Object { $_.Length -eq $row.Size -and $_.Name.StartsWith($stem) -and $_.Extension -eq [IO.Path]::GetExtension($name) }).Count
@@ -717,14 +776,15 @@ function Update-Progress {
     $speed = if ($S.Rate -gt 0) { ", $(Format-GB $S.Rate)/s" } else { '' }
     $W.Amount.Text = if ($size -gt 0 -and $S.StepNow -eq 'models') { "$(Format-GB $got) of $(Format-GB $size) downloaded$speed" } else { '' }
     $W.TimeLeft.Text = if ($S.Rate -gt 0 -and $S.StepNow -eq 'models') { Format-Left (($size - $got) / $S.Rate) } else { '' }
-    $Window.TaskbarItemInfo.ProgressState = 'Normal'
+    $Window.TaskbarItemInfo.ProgressState = if ($S.NeedsUser) { 'Paused' } else { 'Normal' }
     $Window.TaskbarItemInfo.ProgressValue = $S.Best
-    $Window.Title = "$($W.Percent.Text) - ComfyAvatar setup"
+    $Window.Title = "$(if ($S.NeedsUser) { 'Waiting for you' } else { $W.Percent.Text }) - ComfyAvatar setup"
 }
 
 function Complete-Install([int]$Code) {
     if ($S.LogFile) { $S.LogFile.Dispose(); $S.LogFile = $null }
     Remove-Item -LiteralPath $S.SkipFile -ErrorAction SilentlyContinue
+    Set-Awake $false
     $S.Outcome = if ($S.Stopping) { 'stopped' } elseif ($Code -eq 0) { 'done' } else { 'failed' }
     if ($S.CloseAfter) { $S.Phase = 'finish'; $Window.Close(); return }
     if ($Code -eq 0) { foreach ($row in $S.Steps.Values) { Close-Step $row } }
@@ -737,6 +797,8 @@ function Complete-Install([int]$Code) {
 
 function Show-End {
     $S.Phase = 'finish'
+    $S.GuidePicked = $false
+    Update-GuideState
     $S.Stopping = $false
     $ok = $S.Outcome -eq 'done'
     $state = Get-PackState $S.Dir
@@ -747,13 +809,13 @@ function Show-End {
     if ($ok) {
         Set-Mark $W.EndIcon $(if ($left) { 'warn' } else { 'done' })
         $W.EndTitle.Text = if ($left) { "ComfyAvatar is installed, except for $(Format-Count $left.Count 'model set')" } else { 'ComfyAvatar is installed' }
-        Set-Words $W.EndText $(if ($W.Shortcut.IsChecked) { 'Open it from here, or later with the ComfyAvatar shortcut on your desktop.' } else { 'Open it from here, or later with ComfyAvatar.cmd in its folder.' })
+        Set-Words $W.EndText $(if ($W.Shortcut.IsChecked) { 'Next time, open it with the ComfyAvatar shortcut on your desktop.' } else { 'Next time, open it with ComfyAvatar.cmd in its folder.' })
         Add-Summary 'good' 'ComfyUI' $S.Dir
         foreach ($text in $S.Warnings) { Add-Summary 'warn' $text '' }
         foreach ($id in $S.Ticked) {
             $pack = $Catalog.packs | Where-Object { $_.id -eq $id }
             if ($ready -contains $id) {
-                $flow = if ($pack.workflow) { "In ComfyUI, its workflow is under Workflows as ComfyAvatar-$([IO.Path]::GetFileNameWithoutExtension($pack.workflow))." }
+                $flow = if ($pack.workflow) { "In ComfyUI, its workflow is in the list of workflows (W key) as ComfyAvatar-$([IO.Path]::GetFileNameWithoutExtension($pack.workflow))." }
                 Add-Summary 'good' $pack.title "$flow"
             } else {
                 $names = @($pack.files | Where-Object { -not (Test-Model $_ $S.Dir) -and $Catalog.files.$_.login } | ForEach-Object { $Catalog.files.$_.name })
@@ -773,15 +835,14 @@ function Show-End {
         $why = if ($S.Problem -and $S.Problem -notmatch 'The lines above say why') { $S.Problem } elseif ($S.LastError) { $S.LastError } elseif ($S.Problem) { $S.Problem.Replace('The lines above say why.', 'The last lines of the details are below.') } else { 'The installer ended without saying why.' }
         $why = $why -replace '\s*Run the installer again.*$', ''   # the button below does
         $why = $why.Substring(0, 1).ToUpper() + $why.Substring(1)
-        Set-Words $W.EndText "$why`nNothing is lost: Try again goes on from where it stopped."
+        $advice = Get-Advice $why
+        Set-Words $W.EndText "$advice`nNothing is lost: Try again goes on from where it stopped.$(if ($advice -ne $why) { "`n`nWhat the installer said: $why" })"
         $W.EndLog.Text = (@($S.Lines) | Select-Object -Last 14) -join "`r`n"
         $W.EndLog.ScrollToEnd()
     }
     Set-Shown $W.EndList $ok
     Set-Shown $W.EndLog ($S.Outcome -eq 'failed')
     $S.CanTest = $ok -and @('stills', 'moss' | Where-Object { $state[$_] -eq 0 }).Count -gt 0
-    Set-Shown $W.TestPanel $S.CanTest
-    if (-not $S.TestShown) { $W.TestText.Text = 'See that everything works. The first picture takes a few minutes, because ComfyUI starts and loads the model.' }
     $Window.Title = 'ComfyAvatar setup'
     $Window.TaskbarItemInfo.ProgressState = if ($S.Outcome -eq 'failed') { 'Error' } else { 'None' }
     $W.PageFinish.ScrollToTop()
@@ -795,47 +856,6 @@ function Add-Summary([string]$Kind, [string]$Name, [string]$Detail) {
     $row.Name.Text = $Name
     Set-Words $row.Detail $Detail
     Add-Row $W.EndRows $row
-}
-
-function Start-Test {
-    $S.Picture = ''
-    $S.Lines.Clear()
-    $W.TestGo.IsEnabled = $false
-    Set-Shown $W.EndLog $false
-    Set-Shown $W.TestBar $true
-    $W.TestText.Text = 'Making the picture...'
-    $test = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'menu.ps1'), '-Run', 'test', '-NoOpen')
-    Start-Beside $PowerShellExe $test { param($line)
-        if ($line -match '^Picture: (.+)$') { $S.Picture = $Matches[1] } elseif ($line.Trim()) { [void]$S.Lines.Add($line); $W.TestText.Text = $line.Trim() }
-    } { param($code) Complete-Test $code }
-    Update-Foot
-}
-
-function Complete-Test([int]$Code) {
-    Set-Shown $W.TestBar $false
-    $W.TestGo.IsEnabled = $true
-    if ($Code -eq 0 -and $S.Picture -and (Test-Path -LiteralPath $S.Picture)) { Show-TestPicture $S.Picture }
-    else {
-        $W.TestGo.Content = 'Try again'
-        $W.TestText.Text = 'The picture was not made. The lines below say why.'
-        $W.EndLog.Text = (@($S.Lines) | Select-Object -Last 14) -join "`r`n"
-        Set-Shown $W.EndLog $true
-    }
-    Update-Foot
-}
-
-function Show-TestPicture([string]$Path) {
-    $image = New-Object Windows.Media.Imaging.BitmapImage
-    $image.BeginInit()
-    $image.CacheOption = 'OnLoad'   # the file is not held open
-    $image.DecodePixelHeight = 760
-    $image.UriSource = New-Object Uri $Path
-    $image.EndInit()
-    $W.TestImage.Source = $image
-    $S.TestShown = $true
-    Set-Shown $W.TestFrame $true
-    Set-Shown $W.TestGo $false
-    $W.TestText.Text = "It works. The picture is $Path"
 }
 
 # ---- models in use -------------------------------------------------------------------------------
@@ -1091,6 +1111,7 @@ function Watch-Work {
         $S.Looked = Get-Date
         Watch-Downloads
         Watch-Torch
+        if ($S.Page -eq 'guide') { Update-Guide }
     }
 }
 
@@ -1100,7 +1121,9 @@ function Set-WindowsDetails([string]$Theme) {
         $native = Add-Type -PassThru -Namespace ComfyAvatar -Name Native -MemberDefinition @'
 [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string id);
+[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);
 '@
+        $S.Native = $native
         [void]$native::SetCurrentProcessExplicitAppUserModelID('ComfyAvatar.Setup')
         if ($Theme -eq 'dark') {
             $on = 1
@@ -1120,7 +1143,7 @@ function New-SetupWindow($Start) {
     }
     $script:S = @{ Start = $Start; Phase = 'choose'; Page = 'choose'; Dir = ''; Found = @(); Folders = @(); Extra = @($Start.Reuse | Where-Object { $_ }); Reuse = @()
                    Lines = New-Object Collections.Generic.List[string]; SkipFile = (Join-Path $Runtime "skip-$PID"); Downloads = (Get-DownloadsFolder)
-                   UseRows = [ordered]@{}; UseOpen = @{}; UseText = ''
+                   UseRows = [ordered]@{}; UseOpen = @{}; UseText = ''; GuideOpen = ''; ReadyPacks = @(); LeftOut = @(); Online = $true; Settings = @{}
                    Looked = (Get-Date); Began = (Get-Date); ScanTime = [datetime]::MinValue; Steps = [ordered]@{}; Files = [ordered]@{}; SignIns = [ordered]@{} }
     Set-Theme $(if ($Start.Theme) { $Start.Theme } else { Get-WindowsTheme })
     $icon = [Windows.Media.Imaging.BitmapDecoder]::Create((New-Object Uri (Join-Path $PSScriptRoot 'comfyavatar.ico')), 'None', 'OnLoad')
@@ -1134,6 +1157,7 @@ function New-SetupWindow($Start) {
     $W.PcDisk.Text = "$(Format-GB (Get-FreeBytes $App)) free on $([IO.Path]::GetPathRoot($App).TrimEnd('\'))"
 
     Initialize-Choose
+    Initialize-Guide
     foreach ($radio in @($W.ComfyNew, $W.ComfyHave)) { $radio.add_Checked({ if (-not $S.Filling) { Update-Choose; if ($S.Dir) { Start-Scan } } }) }
     $W.HaveDir.add_TextChanged({ if (-not $S.Filling) { $S.DirTyped = Get-Date } })
     $W.Browse.add_Click({
@@ -1165,12 +1189,11 @@ function New-SetupWindow($Start) {
         $W.LogToggle.Content = if ($show) { 'Hide details' } else { 'Show details' }
         if ($show) { $W.Log.ScrollToEnd(); [void]$Window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background, [action]{ $W.PageInstall.ScrollToEnd() }) }
     })
-    $W.TestGo.add_Click({ Start-Test })
     $W.First.add_Click({ Invoke-First })
     $W.Second.add_Click({ Invoke-Second })
     $W.Third.add_Click({ if (Test-Path -LiteralPath "$($S.LogPath)") { Start-Process -FilePath "$env:SystemRoot\System32\notepad.exe" -ArgumentList "`"$($S.LogPath)`"" } })
-    $W.NavChoose.Uid = 'choose'; $W.NavInstall.Uid = 'install'; $W.NavFinish.Uid = 'finish'; $W.NavUse.Uid = 'use'; $W.NavModels.Uid = 'models'
-    foreach ($nav in @($W.NavChoose, $W.NavInstall, $W.NavFinish, $W.NavUse, $W.NavModels)) {
+    $W.NavGuide.Uid = 'guide'; $W.NavChoose.Uid = 'choose'; $W.NavInstall.Uid = 'install'; $W.NavFinish.Uid = 'finish'; $W.NavUse.Uid = 'use'; $W.NavModels.Uid = 'models'
+    foreach ($nav in @($W.NavGuide, $W.NavChoose, $W.NavInstall, $W.NavFinish, $W.NavUse, $W.NavModels)) {
         $nav.add_Checked({
             if ($S.Page -eq $this.Uid) { return }   # Show-Page ticked it
             $S.AskSave = $false
@@ -1201,9 +1224,10 @@ function Show-Setup($Start) {
         $timer.Interval = [TimeSpan]::FromMilliseconds(100)
         $timer.add_Tick({ Watch-Work })
         $Window.add_ContentRendered({ [void]$Window.Activate(); $ready = $null; if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ComfyAvatar-window-ready', [ref]$ready)) { [void]$ready.Set(); $ready.Dispose() } })
-        $Window.add_Activated({ if ($S.Page -eq 'models') { Update-Scan } elseif ($S.Page -eq 'use') { Update-UseData } })   # back from Explorer
+        $Window.add_Activated({ if ($S.Page -eq 'models') { Update-Scan } elseif ($S.Page -eq 'use') { Update-UseData } elseif ($S.Page -eq 'guide' -and -not $S.Job) { Update-GuideState; Update-Guide } })   # back from Explorer or the browser
         $Window.add_Closing({
             if ($S.Phase -eq 'install' -and $S.Job) { $_.Cancel = $true; $S.AskStop = $true; $S.CloseAfter = $true; Show-Page 'install'; [void]$W.First.Focus() }
+            elseif ($S.Making) { $_.Cancel = $true; $S.AskStop = $true; $S.CloseAfter = $true; Show-Page 'guide'; [void]$W.First.Focus() }
             elseif ($S.UseSaving) { $_.Cancel = $true; $S.CloseSaved = $true }
             elseif (Get-UseChanges) { $_.Cancel = $true; $S.AskSave = $true; Show-Page 'use'; [void]$W.First.Focus() }
         })

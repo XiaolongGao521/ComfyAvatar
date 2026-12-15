@@ -1,5 +1,6 @@
 {
   "name": "look-japanese",
+  "title": "Look: Japanese",
   "persona": "personas/look-japanese.json",
   "count": 12,
   "seed": 7102,

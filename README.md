@@ -19,25 +19,48 @@ is meant to run on an RTX 4060 Ti 16 GB. Read "What has been run, and what has n
 You need Windows 10 or 11 and an NVIDIA graphics card with 6 GB or more. Nothing else has to be there
 first: no Python, no Git, no ComfyUI.
 
-1. Put this folder somewhere with a short path, for example `C:\ComfyAvatar` (from GitHub: *Code* >
-   *Download ZIP*, then unzip it).
-2. Double-click **`Install ComfyAvatar.cmd`**. If Windows asks whether to run it, choose *Run*.
-3. The setup window opens. On the left it shows the graphics card, the memory and the free space of this
-   PC. Choose:
-   - **ComfyUI**: install a new one in this folder (about 6.5 GB with PyTorch), or use one you already
-     have (the folder with `main.py`; the outer folder of a portable build works too).
-   - **Models**: tick the packs. Each says what it downloads, what is installed, which of its files are on
-     this PC already, and when the card or memory is too small for it.
-   - **Use model files already on this PC**: setup looks in the ComfyUI folders it finds by itself. Files
-     found there are linked (or copied from another drive) and checked instead of downloaded. *Add a
-     folder* names one it did not find.
-4. Click **Install**. The page shows the whole progress with speed and time left, each step, and each file.
-   Two packs hold one file that Civitai only gives to a signed-in account (the main file of **Realistic
-   photos, newer model**, the waist slider of **Figure sliders**). Setup shows those at the top from the
-   start: *Open the page*, sign in (a free account will do) and download the file; setup finds it in your
-   Downloads folder, checks it and carries on. *Skip* goes on without it, and the next run offers it again.
-   *Stop* keeps what has arrived. At the end you can make a test picture in the same window.
-5. From then on, start it with the **ComfyAvatar** shortcut on the desktop.
+1. On GitHub: *Code* > *Download ZIP*. Right-click the ZIP, choose *Extract All...* and give it a short path, for
+   example `C:\ComfyAvatar`.
+2. Double-click **`Install ComfyAvatar.cmd`** in that folder. If Windows shows a blue box ("Windows protected your
+   PC"), click *More info*, then *Run anyway*: the file is not signed.
+3. A window opens at **Start here**. Click **Install now**, and afterwards the button at the bottom right for each
+   next step: the first picture, a photoset, your own prompt. That is all there is to it.
+
+**Start here** is the tutorial and the home of the window. It shows one step at a time, with one button, and ticks off
+what is done:
+
+| Step | What happens |
+|---|---|
+| 1 Install | Checks the graphics card and its driver, the folder, the internet connection and the free space, and says in plain words what to do about a problem, with a button for it where there is one. It ticks the packs that suit this PC and leaves out those the drive has no room for |
+| 2 Make your first picture | One click: ComfyUI starts, the picture is made and shown here |
+| 3 Make a photoset | Choose a set and how many pictures. *Stop* keeps the finished ones, and the same set goes on from there later |
+| 4 Write your own prompt | Opens ComfyUI and says what to click there, with a ready workflow for the picture model in use |
+
+Below the steps are the usual questions (it is slow, a picture failed, where are my pictures, other clothes or
+people, removing everything), each with a button that does it. When something fails, the window says what to try
+first; the technical text is one click further. The PC does not go to sleep while setup or a photoset runs.
+
+To decide more yourself, click *Choose what to install* in step 1:
+
+- **ComfyUI**: install a new one in this folder (about 6.5 GB with PyTorch), or use one you already
+  have (the folder with `main.py`; the outer folder of a portable build works too).
+- **Models**: tick the packs. Each says what it downloads, what is installed, which of its files are on
+  this PC already, and when the card or memory is too small for it.
+- **Use model files already on this PC**: setup looks in the ComfyUI folders it finds by itself. Files
+  found there are linked (or copied from another drive) and checked instead of downloaded. *Add a
+  folder* names one it did not find.
+
+While it installs, the page shows the whole progress with speed and time left, each step, and each file. *Stop*
+keeps what has arrived, and the next start goes on from there.
+
+Two packs hold one file that Civitai only gives to a signed-in account (the main file of **Realistic photos, newer
+model**, the waist slider of **Figure sliders**). Setup gets the free files first and then asks for those: it
+numbers what to click (*Open the page*, sign in with a free account, download the file), and the taskbar button
+turns yellow while it waits for you. It finds the file in your Downloads folder, checks it and carries on. Saved
+it elsewhere? Click *I saved it somewhere else* and pick it. *Skip* goes on without it, and the next run offers it
+again.
+
+From then on, start it with the **ComfyAvatar** shortcut on the desktop: it opens the same window.
 
 | Pack | What it is for | Download | Wants |
 |---|---|---|---|
@@ -52,12 +75,13 @@ first: no Python, no Git, no ComfyUI.
 Run `Install ComfyAvatar.cmd` again at any time: it keeps what is there, goes on with a download that
 was interrupted, and offers the packs that are not installed yet.
 
-The **ComfyAvatar** shortcut (`ComfyAvatar.cmd`) opens a menu: make a test picture, make a photoset from a
-set file, open the pictures folder, open ComfyUI in the browser, check the installation, add model packs,
-choose the models in use, see the models on this PC, and open a command window where `avatar ...` and `studio ...` run the two tools
-with the right Python.
+The **ComfyAvatar** shortcut (`ComfyAvatar.cmd`) opens the window at *Start here*. `ComfyAvatar.cmd -Menu` (or
+*I prefer typing commands* under the questions) opens a text menu instead: make a test picture or a photoset, open
+the pictures folder or ComfyUI, check the installation, add packs, the two model pages, and a command window where
+`avatar ...` and `studio ...` run the two tools with the right Python. Without any menu:
+`ComfyAvatar.cmd -Run test`, `-Run check`, or `-Run set -Set day-out -Count 8`.
 
-**Choosing the models.** *Models in use* (in the setup window, or number 7 in the menu) is where you switch, at
+**Choosing the models.** *Models in use* (in the window, or number 7 in the text menu) is where you switch, at
 any time after the install:
 
 - **Photos**: Z-Image-Turbo or Moody Moss Mix. **Video clips**: one of the three Wan 2.2 profiles. A model that is
@@ -81,7 +105,7 @@ python avatar.py use accounts anima-turbo --file model=anima-turbo-v1.2b.safeten
 python avatar.py use photos z-image --reset                      the standard files and settings again
 ```
 
-**Uninstalling a model.** *Models on this PC* (in the setup window, or number 8 in the menu) lists every model
+**Uninstalling a model.** *Models on this PC* (in the window, or number 8 in the text menu) lists every model
 file it finds in the ComfyUI folders of this PC: where it is, its size, the packs that use it, and the other
 places that hold the same file when it was linked instead of copied (its space is free once all of them are
 deleted). *Show in folder* opens Explorer with the file selected. Delete it there: setup itself never deletes
@@ -89,11 +113,15 @@ a model. When you come back to the window it looks again, and takes a pack that 
 In a console, `"Install ComfyAvatar.cmd" -ListModels` prints the same list.
 
 What the installer does, for the technical reader (`installer/install.ps1`, `installer/window.ps1`,
-`installer/models.json`, `comfyavatar/install.py`):
+`installer/guide.ps1`, `installer/models.json`, `comfyavatar/install.py`):
 
 - The window (WPF, light or dark as Windows is set) installs nothing itself: it starts `install.ps1 -Yes
   -Events` hidden and draws the progress lines that prints. What the steps print is in
   `runtime\setup-details.log`.
+- It opens at *Start here* (`installer/guide.ps1`) unless ComfyAvatar is installed already or a switch names what to
+  install; `-Guide` always opens there. It refuses to install into a temporary folder (a ZIP opened without
+  extracting) or one it cannot write to, and warns about OneDrive and very long paths.
+- The worker and the picture maker end by themselves when the window that started them is gone.
 - It looks for models in the chosen ComfyUI, the folders its `extra_model_paths.yaml` names, and ComfyUI,
   portable ComfyUI and Stability Matrix folders at the top of a drive or of your own folders, or one level
   down. It reads names and sizes only.
@@ -142,13 +170,15 @@ Security, for the technical reader. What was checked on 2026-12-13, and what it 
 - Nothing is run through a shell with text pasted into it. The installer starts programs with
   `Start-Process` and quotes each argument; the Python side passes argument lists. Windows PowerShell and
   `tar.exe` are started by their full paths, so a `powershell.exe` dropped into this folder is not the one
-  that runs. The command window of the menu gets its paths quoted and the script base64-encoded.
+  that runs. The command window of the menu gets its paths quoted and the script base64-encoded. A photoset is started by the
+  name of a file in `sets/`; anything else is refused.
 - ComfyUI listens on `127.0.0.1` only, so other machines on the network cannot reach it, and no custom
   nodes or ComfyUI-Manager are installed. Models are `.safetensors` (no pickled code), the tagger an ONNX
   file; persona LoRA names cannot hold `..`, a drive or a leading `/`. The pipeline reads YAML with
   `safe_load`.
-- The setup window opens only the https pages of the catalog, hands the worker its choices as quoted
-  arguments, and stops only the worker it started. Setup deletes no model: a test fails if a script gains a
+- The setup window opens only the https pages of the catalog and NVIDIA's driver page, hands the worker its choices as
+  quoted arguments, and stops only the worker it started. A file you point to with *I saved it somewhere else* passes
+  the same sha256 check as one from the Downloads folder. Setup deletes no model: a test fails if a script gains a
   delete of anything but its own small files and a damaged download.
 - *Models in use* offers only `.safetensors` files (numbers, no code) that lie in ComfyUI's own model folders, by the
   name ComfyUI lists them under; a path that leaves those folders, and older formats that can carry code (`.ckpt`,
@@ -380,16 +410,16 @@ The shipped lists are fashion and swimwear, nothing explicit.
 | `avatar.py`, `comfyavatar/` | the tool: `core.py` (rules, files, ComfyUI client), `stills.py`, `video.py`, `lora.py`, `cli.py` |
 | `config.json` | where ComfyUI is, the picture size, the model files and settings of all three stages |
 | `config.local.json` | this machine's own values, laid over `config.json`; not in git (the installer writes it) |
-| `Install ComfyAvatar.cmd`, `installer/` | the one-click installer: `install.ps1` (the steps), `window.ps1` and `window.xaml` (the setup window), `models.json` (the packs: every model's address, size and sha256; also what `check` points to), `menu.ps1` (the menu of `ComfyAvatar.cmd`), `common.ps1` (the search for models on this PC) |
-| `workflows/` | ComfyUI workflows to open in ComfyUI itself |
+| `Install ComfyAvatar.cmd`, `installer/` | the one-click installer: `install.ps1` (the steps), `window.ps1` and `window.xaml` (the setup window), `models.json` (the packs: every model's address, size and sha256; also what `check` points to), `guide.ps1` (its page *Start here*), `menu.ps1` (the text menu), `common.ps1` (what they share, such as the search for models on this PC) |
+| `workflows/` | ComfyUI workflows to open in ComfyUI itself: `z-image-turbo.json` and `moody-moss-mix.json`; setup puts the ones of the installed packs into ComfyUI's own list |
 | `comfyavatar/install.py` | the packs, the checked and resumable downloads, `config.local.json` |
 | `comfyavatar/models.py` | which models are in use, and switching them |
 | `runtime/`, `ComfyUI/` | what the installer puts here (uv, Python and its cache; ComfyUI with its `.venv`); not in git |
-| `sets/first-picture.json`, `personas/demo.json` | the menu's test picture: one picture of its own persona, in a pose the set defines itself |
+| `sets/first-picture.json`, `personas/demo.json` | the guide's first picture: one picture of its own persona, in a pose the set defines itself |
 | `sets/look-*.json`, `personas/look-*.json` | five popular online looks on the test persona's body and sliders, twelve pictures each: four on the beach and four in a hotel bedroom in the same black bikini (one kneeling on the bed, bent forward on her hands), then four in that country's popular glamour-photo style (its own outfit, place, angle and lighting): Chinese Douyin (`demo.json` itself), Korean, Japanese, Taiwanese and Vietnamese; "Make a photoset" in the menu lists them |
 | `personas/*.json` | one persona: `fictional`, `age`, `face`, `lips`, `body`, `trigger`, `lora` once trained, `body_first` (the figure ahead of the face in the prompt) and `body_loras` (LoRAs for the figure) |
 | `library.json` | the style line, the poses that work anywhere, places with their own poses, and each pose's motion |
-| `sets/*.json` | one set: persona, picture count, seed, and its looks (outfit + place, and optionally a `style` line for that look's lighting and film look in place of the library's) |
+| `sets/*.json` | one set: `title` (its name in the window), persona, picture count, seed, and its looks (outfit + place, and optionally a `style` line for that look's lighting and film look in place of the library's) |
 | `studio.py`, `comfyavatar/studio/` | the account pipeline: `workspace.py` (folders, account rules, kill switch), `lint.py`, `templates.py`, `batches.py`, `graphs.py`, `scheduler.py`, `filters.py`, `review.py`, `package.py`, `voice.py`, `metrics.py`, `cli.py` |
 | `studio/` | the pipeline folder: `studio.yaml`, `accounts/<slug>/config.yaml` and `templates/`; its output folders are not in git |
 | `tests/` | `python -m unittest discover -s tests -t .` (with ComfyUI's Python); `"Install ComfyAvatar.cmd" -Preview <folder>` draws every page of the setup window into pictures (`window_preview.ps1`) |
@@ -520,14 +550,25 @@ The installer, run on the same laptop on 2026-12-12 (driver 610.74), into a copy
     model, another file in a sub-folder with a space and an accent, a wrong number, undo, an account's file, and the
     question when the window closes with changes. The names it writes are the ones ComfyUI itself lists, compared on
     the laptop's own models. No picture was made with a swapped file.
-- The tests: `tests/test_install.py` (41: the catalog against the configs, packs, resumed and refused downloads
+- *Start here* (2026-12-15), clicked through in two copies of this folder. With the stand-ins: the window from a
+  double-click, a temporary folder refused, Install now, the sign-in file asked for last, the same file picked in another
+  folder, the finish page, a first picture that fails and what the guide says about it, the questions and their checks, and
+  the window ended by force (its worker ended too). With the laptop's real ComfyUI and Z-Image-Turbo:
+  - The first picture from one click in 74 s, ComfyUI's start included (it wore other clothes than the shipped set).
+  - Four pictures of `knit-living-room`: stopped after two, gone on with the other two (68 s), asked again ("there
+    already"), and the window closed during eight: ComfyUI and everything else it had started was gone.
+  - *Open ComfyUI*, then the `z-image-turbo` workflow from ComfyUI's list with a prompt typed into it: one picture. The
+    steps in the guide were corrected after that (the list opens with the W key, a Templates window lies over it at first).
+  - With a made-up 40, 25 and 10 GB of free space, it left out the packs that did not fit, or said how much is missing.
+- The tests: `tests/test_install.py` (43: the catalog against the configs, packs, resumed and refused downloads
   against a local server, reuse, sign-in files, the progress lines, `config.local.json`, the driver-to-PyTorch
   rule), `tests/test_stills.py` (the picture models among them), `tests/test_models.py` (28: telling files apart, choosing,
-  refusing, setup keeping the choice) and `tests/test_window.py` (7, on Windows: the
-  search for models, the window's pages, no deleting).
+  refusing, setup keeping the choice) and `tests/test_window.py` (15, on Windows: the
+  search for models, the window's pages, no deleting, what the guide checks and says).
 
 Not run: a real sign-in download from Civitai through the window, a whole new ComfyUI installed through the
-window (the same steps ran without it on 2026-12-12), a PC without NVIDIA's driver or with an older one, the
+window (the same steps ran without it on 2026-12-12), a PC without NVIDIA's driver or with an older one (the pages for it
+were only drawn), the guide on a PC that never had ComfyUI, with somebody who has not seen it before, the
 `anime` and video packs' downloads, using an existing portable or Desktop ComfyUI through the installer, the
 window under a real high-contrast theme, and a non-English Windows.
 

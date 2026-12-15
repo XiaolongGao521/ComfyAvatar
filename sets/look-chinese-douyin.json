@@ -1,5 +1,6 @@
 {
   "name": "look-chinese-douyin",
+  "title": "Look: Chinese, Douyin style",
   "persona": "personas/demo.json",
   "count": 12,
   "seed": 7102,

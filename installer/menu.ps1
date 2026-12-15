@@ -1,12 +1,14 @@
 <#
-The ComfyAvatar menu: what the desktop shortcut (ComfyAvatar.cmd) opens.
+The text menu of ComfyAvatar: "ComfyAvatar.cmd -Menu", or the link at the end of the window's Start here page.
+The window runs it too, hidden, to make pictures.
 
   -Run test       make the test picture (sets\first-picture.json) and show it, then stop
+  -Run set -Set day-out -Count 4    make that many pictures of a set in the sets folder (0: all of them), then stop
   -Run check      say which model files each stage still needs, then stop
   -NoOpen         with -Run test: print where the picture is instead of opening it
 #>
 [CmdletBinding()]
-param([string]$Run, [switch]$NoOpen)
+param([string]$Run, [string]$Set, [int]$Count, [switch]$NoOpen, [switch]$Menu)
 
 $ErrorActionPreference = 'Stop'
 if ($NoOpen) {   # the setup window reads what this prints
@@ -18,20 +20,6 @@ if ($NoOpen) {   # the setup window reads what this prints
 $App = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $App
 
-function Get-Settings {
-    # config.json with config.local.json over it: the ComfyUI folder, its Python and the port.
-    $cfg = @{ comfy_dir = $null; python = $null; port = 8189; output_dir = $null }
-    foreach ($name in @('config.json', 'config.local.json')) {
-        $path = Join-Path $App $name
-        if (Test-Path -LiteralPath $path) {
-            $c = Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json
-            foreach ($key in @('comfy_dir', 'python', 'port', 'output_dir')) { if ($c.$key) { $cfg[$key] = $c.$key } }
-        }
-    }
-    if (-not $cfg.python -and $cfg.comfy_dir) { $cfg.python = Join-Path $cfg.comfy_dir '.venv\Scripts\python.exe' }
-    $cfg
-}
-
 $cfg = Get-Settings
 if (-not $cfg.python -or -not (Test-Path -LiteralPath $cfg.python)) {
     Write-Host 'ComfyAvatar is not installed yet: double-click "Install ComfyAvatar" in this folder first.' -ForegroundColor Yellow
@@ -40,7 +28,7 @@ if (-not $cfg.python -or -not (Test-Path -LiteralPath $cfg.python)) {
 }
 $Py = $cfg.python
 $Comfy = $cfg.comfy_dir
-$SetsOut = if ($cfg.output_dir) { Join-Path $cfg.output_dir 'sets' } else { Join-Path $Comfy 'output\sets' }
+$SetsOut = Get-SetsFolder $cfg
 
 function Invoke-Avatar([string[]]$Arguments) {
     (Start-Native $Py (@('avatar.py') + $Arguments) $App) -eq 0
@@ -61,6 +49,14 @@ function Start-TestPicture {
     }
     Show-Newest $folder
     $true
+}
+
+function Start-Set([string]$Name, [int]$Count) {
+    # For the window: one set without questions. Pictures of it that another model made are kept in a folder of their own.
+    if ($Name -notmatch '^[\w-]+$' -or -not (Test-Path -LiteralPath (Join-Path $App "sets\$Name.json"))) { Write-Host "stopped: there is no set '$Name' in the sets folder."; return $false }
+    $runArgs = @('run', "sets\$Name.json", '--again')
+    if ($Count -gt 0) { $runArgs += @('--count', "$Count") }
+    Invoke-Avatar $runArgs
 }
 
 function Start-Photoset {
@@ -91,16 +87,6 @@ function Open-Setup([string]$Page) {
     Start-Process -FilePath $PowerShellExe -ArgumentList $line -WorkingDirectory $App -WindowStyle Hidden -Wait
 }
 
-function Start-ComfyUI {
-    if (-not (Test-Path -LiteralPath (Join-Path $Comfy 'main.py'))) {
-        Write-Host "No main.py in ${Comfy}: start your ComfyUI the way you usually do." -ForegroundColor Yellow
-        return
-    }
-    # The port of the config: ComfyAvatar's commands then use this ComfyUI instead of starting a second one.
-    Start-Process -FilePath $Py -ArgumentList @('main.py', '--listen', '127.0.0.1', '--port', "$($cfg.port)", '--auto-launch') -WorkingDirectory $Comfy
-    Write-Host "ComfyUI is starting in its own window and opens in the browser (http://127.0.0.1:$($cfg.port)). Close that window to stop it."
-}
-
 function Open-CommandWindow {
     $py = $Py.Replace("'", "''")
     $app = $App.Replace("'", "''")
@@ -117,7 +103,8 @@ Write-Host 'avatar -h and studio -h list them all; the README explains each one.
 
 if ($Run -eq 'test') { if (Start-TestPicture) { exit 0 } else { exit 1 } }
 if ($Run -eq 'check') { if (Invoke-Avatar @('check')) { exit 0 } else { exit 1 } }
-if ($Run) { Write-Host "Unknown -Run '$Run' (test or check)."; exit 2 }
+if ($Run -eq 'set') { if (Start-Set $Set $Count) { exit 0 } else { exit 1 } }
+if ($Run) { Write-Host "Unknown -Run '$Run' (test, set or check)."; exit 2 }
 
 $Host.UI.RawUI.WindowTitle = 'ComfyAvatar'
 while ($true) {
@@ -138,7 +125,7 @@ while ($true) {
         '1' { [void](Start-TestPicture) }
         '2' { Start-Photoset }
         '3' { New-Item -ItemType Directory -Force $SetsOut | Out-Null; Invoke-Item -LiteralPath $SetsOut }
-        '4' { Start-ComfyUI }
+        '4' { Write-Host (Start-ComfyUI $cfg) }
         '5' { [void](Invoke-Avatar @('check')) }
         '6' { Open-Setup; $cfg = Get-Settings }
         '7' { Open-Setup '-InUse'; $cfg = Get-Settings }

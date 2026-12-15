@@ -1,5 +1,6 @@
 {
   "name": "first-picture",
+  "title": "The first picture",
   "persona": "personas/demo.json",
   "count": 1,
   "seed": 7102,

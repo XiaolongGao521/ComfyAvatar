@@ -518,16 +518,16 @@ class TestSignInFile(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertIn("other.safetensors arrived, but setup needs w.safetensors", text)
 
-    def test_sign_in_files_come_first_and_a_skipped_key_file_spares_the_rest_of_its_pack(self):
+    def test_in_the_window_sign_in_files_hold_nothing_up_and_a_skipped_key_file_spares_the_rest_of_its_pack(self):
         self.cat["packs"].append({"id": "new", "title": "New", "files": ["a", "w", "b"], "key": "w"})
         events = []
         out = io.StringIO()
         n = install.get(self.cat, ["new", "two"], self.comfy, (), self.app, out, browser=True, downloads=self.downloads,
                         report=lambda event, **data: events.append((event, data)), open_page=self.opened.append, sleep=lambda s: None, skip=lambda: True)
         states = [(d["id"], d["state"]) for e, d in events if e == "file"]
-        self.assertEqual(states, [("w", "active"), ("w", "skipped"), ("a", "idle"), ("b", "active"), ("b", "done"), ("t", "active"), ("t", "done")])
+        self.assertEqual(states, [("b", "active"), ("b", "done"), ("t", "active"), ("t", "done"), ("w", "active"), ("w", "skipped"), ("a", "idle")])
         self.assertEqual(n, 2)  # b serves pack "two" as well
-        self.assertEqual([f["id"] for f in events[0][1]["files"]], ["w", "a", "b", "t"])
+        self.assertEqual([f["id"] for f in events[0][1]["files"]], ["b", "t", "w", "a"])
         asked = next(d for e, d in events if e == "signin")
         self.assertEqual((asked["id"], asked["page"], asked["size"]), ("w", "https://civitai.com/models/1", 4))
         self.assertEqual(self.opened, [])  # the setup window opens the page, not this tool
@@ -535,10 +535,33 @@ class TestSignInFile(unittest.TestCase):
 
     def test_the_skip_file_counts_once(self):
         path = self.root / "skip"
-        self.assertFalse(install.asked_to_skip(path))
-        path.write_text("")
-        self.assertTrue(install.asked_to_skip(path))
-        self.assertFalse(install.asked_to_skip(path))
+        self.assertIs(install.asked_to_skip(path), False)
+        path.write_text("")  # the window is still writing it
+        self.assertIs(install.asked_to_skip(path), False)
+        self.assertTrue(path.exists())
+        path.write_text("skip")
+        self.assertIs(install.asked_to_skip(path), True)
+        self.assertIs(install.asked_to_skip(path), False)
+        path.write_text("D:\\Müll", encoding="utf-8")
+        self.assertEqual(install.asked_to_skip(path), "D:\\Müll")
+
+    def test_a_file_saved_in_another_folder_is_taken_from_there(self):
+        other = self.root / "other é"
+        other.mkdir()
+        (other / "w.safetensors").write_bytes(self.WAIST)
+        answers = iter([False, str(other)])
+        n, text = self.get(browser=True, skip=lambda: next(answers))
+        self.assertEqual(self.dest.read_bytes(), self.WAIST)
+        self.assertIn(f"taken from {other}", text)
+
+    def test_another_folder_is_checked_like_the_downloads_folder(self):
+        other = self.root / "other"
+        other.mkdir()
+        (other / "w.safetensors").write_bytes(b"evil"[:len(self.WAIST)].ljust(len(self.WAIST)))
+        answers = iter([str(other), False, True])
+        n, text = self.get(browser=True, skip=lambda: next(answers))
+        self.assertFalse(self.dest.exists())
+        self.assertIn("is not the expected file", text)
 
     def test_events_are_one_line_of_json_each(self):
         out = io.StringIO()

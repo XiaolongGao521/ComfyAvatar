@@ -20,6 +20,14 @@ function Start-Native {
     if (-not $line) { $line = ' ' }
     $p = Start-Process -FilePath $Exe -ArgumentList $line -WorkingDirectory $WorkingDirectory -NoNewWindow -PassThru
     $null = $p.Handle   # keeps the exit code readable after the wait
+    $window = [int]"$env:COMFYAVATAR_WINDOW"   # the setup window this works for, if any (0: none)
+    while (-not $p.WaitForExit(1000)) {
+        if ($window -and -not (Get-Process -Id $window -ErrorAction SilentlyContinue)) {
+            # The window is gone without a goodbye: nobody sees this work any more, and it would block the next setup.
+            Start-Process -FilePath "$env:SystemRoot\System32\taskkill.exe" -ArgumentList "/PID $($p.Id) /T /F" -WindowStyle Hidden -Wait
+            exit 1
+        }
+    }
     $p.WaitForExit()
     $p.ExitCode
 }
@@ -30,6 +38,47 @@ function Format-GB([double]$Bytes) {
     if ($Bytes -le 0) { return '0 MB' }
     if ($Bytes -lt 0.1 * $GB) { return '{0:N0} MB' -f [Math]::Max(1.0, $Bytes / 1MB) }   # the figure sliders: 46 MB, not 0.0 GB
     '{0:N1} GB' -f ($Bytes / $GB)
+}
+
+# ---- ComfyUI and the pictures ($App is the folder of ComfyAvatar) ---------------------------------
+
+function Get-Settings {
+    # config.json with config.local.json over it: the ComfyUI folder, its Python and port, and the picture model in use.
+    $cfg = @{ comfy_dir = $null; python = $null; port = 8189; output_dir = $null; profile = 'z-image'; comfy_args = @() }
+    foreach ($name in @('config.json', 'config.local.json')) {
+        $path = Join-Path $App $name
+        if (Test-Path -LiteralPath $path) {
+            $c = Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json
+            foreach ($key in @('comfy_dir', 'python', 'port', 'output_dir')) { if ($c.$key) { $cfg[$key] = $c.$key } }
+            if ($c.comfy_args) { $cfg.comfy_args = @($c.comfy_args | ForEach-Object { "$_" }) }
+            if ($c.stills.profile) { $cfg.profile = $c.stills.profile }
+        }
+    }
+    if (-not $cfg.python -and $cfg.comfy_dir) { $cfg.python = Join-Path $cfg.comfy_dir '.venv\Scripts\python.exe' }
+    $cfg
+}
+
+function Get-SetsFolder($Settings) {
+    # Where the pictures of the sets are: a folder for each set.
+    if ($Settings.output_dir) { Join-Path $Settings.output_dir 'sets' } elseif ($Settings.comfy_dir) { Join-Path $Settings.comfy_dir 'output\sets' }
+}
+
+function Test-Port([int]$Port) {
+    # Whether something answers on this port of this PC.
+    $c = New-Object Net.Sockets.TcpClient
+    try { return $c.ConnectAsync('127.0.0.1', $Port).Wait(400) -and $c.Connected } catch { return $false } finally { $c.Dispose() }
+}
+
+function Start-ComfyUI($Settings) {
+    # Open ComfyUI in the browser, starting it if it does not run yet. Returns what to tell the user.
+    # The port of the config: ComfyAvatar's commands then use this ComfyUI instead of starting a second one.
+    $port = [int]$Settings.port
+    if (Test-Port $port) { Start-Process -FilePath "http://127.0.0.1:$port/"; return 'ComfyUI is running already: its page opens in your browser.' }
+    if (-not $Settings.comfy_dir -or -not (Test-Path -LiteralPath (Join-Path $Settings.comfy_dir 'main.py'))) {
+        return "There is no main.py in $($Settings.comfy_dir): start your ComfyUI the way you usually do."
+    }
+    Start-Process -FilePath $Settings.python -ArgumentList ((@('main.py', '--listen', '127.0.0.1', '--port', "$port", '--auto-launch') + $Settings.comfy_args | ForEach-Object { Format-Arg $_ }) -join ' ') -WorkingDirectory $Settings.comfy_dir
+    'ComfyUI starts in a black window of its own, and its page opens in your browser after about a minute. Close the black window to stop it.'
 }
 
 # ---- models already on this PC -------------------------------------------------------------------

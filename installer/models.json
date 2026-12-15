@@ -145,7 +145,8 @@
       "title": "Realistic photos",
       "text": "Photosets of the persona with avatar.py (Z-Image-Turbo). Needed for the test picture.",
       "files": ["z-image-int8", "qwen3-4b", "flux-ae"],
-      "min_vram_gb": 6
+      "min_vram_gb": 6,
+      "workflow": "z-image-turbo.json"
     },
     {
       "id": "moss", "default_vram_gb": 16,

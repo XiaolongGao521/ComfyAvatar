@@ -1,5 +1,6 @@
 {
   "name": "day-out",
+  "title": "A day out: courtyard, cafe, office and rooftop pool",
   "persona": "personas/example.json",
   "count": 24,
   "seed": 4000,
