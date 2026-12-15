@@ -54,9 +54,8 @@ function Show-Newest([string]$Folder) {
 function Start-TestPicture {
     Write-Host 'Making one test picture. The first one takes a minute or two while ComfyUI starts and loads the model.' -ForegroundColor Cyan
     $folder = Join-Path $SetsOut 'first-picture'
-    if (Get-ChildItem -LiteralPath $folder -Filter *.png -ErrorAction SilentlyContinue) {
-        Write-Host 'The test picture is already there (delete it from that folder to make a new one).'
-    } elseif (-not (Invoke-Avatar @('run', 'sets\first-picture.json', '--no-sheet'))) {
+    # One that is there stays, unless another model is in use now: then it is kept in a folder of its own and a new one is made.
+    if (-not (Invoke-Avatar @('run', 'sets\first-picture.json', '--no-sheet', '--again'))) {
         Write-Host 'The test picture was not made: the lines above say why. "Check the installation" lists what is missing.' -ForegroundColor Red
         return $false
     }
@@ -109,7 +108,7 @@ function Open-CommandWindow {
 Set-Location '$app'
 function avatar { & '$py' avatar.py @args }
 function studio { & '$py' studio.py @args }
-Write-Host 'ComfyAvatar commands: avatar check, avatar run sets\day-out.json --count 6, studio status, studio review ...'
+Write-Host 'ComfyAvatar commands: avatar check, avatar run sets\day-out.json --count 6, avatar models, studio status, studio review ...'
 Write-Host 'avatar -h and studio -h list them all; the README explains each one.'
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text))
@@ -130,8 +129,9 @@ while ($true) {
     Write-Host '  4  Open ComfyUI in the browser'
     Write-Host '  5  Check the installation'
     Write-Host '  6  Add model packs (opens the setup window)'
-    Write-Host '  7  Models on this PC (where they are, to remove them)'
-    Write-Host '  8  Open a command window (avatar.py, studio.py)'
+    Write-Host '  7  Models in use (choose what pictures, clips and accounts are made with)'
+    Write-Host '  8  Models on this PC (where they are, to remove them)'
+    Write-Host '  9  Open a command window (avatar.py, studio.py)'
     Write-Host '  0  Close'
     $choice = Read-Host 'Choose'
     switch ($choice.Trim()) {
@@ -141,8 +141,9 @@ while ($true) {
         '4' { Start-ComfyUI }
         '5' { [void](Invoke-Avatar @('check')) }
         '6' { Open-Setup; $cfg = Get-Settings }
-        '7' { Open-Setup '-Models'; $cfg = Get-Settings }
-        '8' { Open-CommandWindow }
+        '7' { Open-Setup '-InUse'; $cfg = Get-Settings }
+        '8' { Open-Setup '-Models'; $cfg = Get-Settings }
+        '9' { Open-CommandWindow }
         '0' { exit 0 }
         default { Write-Host 'Type a number from the list.' }
     }

@@ -593,11 +593,16 @@ def without(cfg, stale):
 
 def write_local_config(comfy_dir, python=None, extra=None, path=LOCAL_CONFIG, stale=()):
     """Lay this machine's ComfyUI, its Python and the pack settings over config.local.json's own keys.
-    stale lists the settings of packs that are not installed (any more): those go."""
+    stale lists the settings of packs that are not installed (any more): those go. A profile the user chose
+    ("chosen", written by `avatar.py use` and the window's page Models in use) stays as it is."""
     path = Path(path)
     cfg = load_json(path) if path.exists() else {}
     for settings in stale:
         cfg = without(cfg, settings)
+    chosen = [key for key in cfg.pop("chosen", None) or [] if (cfg.get(key) or {}).get("profile")]
+    if chosen:
+        cfg["chosen"] = chosen
+        extra = {key: value for key, value in (extra or {}).items() if key not in chosen}
     cfg["comfy_dir"] = Path(comfy_dir).as_posix()
     if python:
         cfg["python"] = Path(python).as_posix()
@@ -605,6 +610,26 @@ def write_local_config(comfy_dir, python=None, extra=None, path=LOCAL_CONFIG, st
         cfg = merge(cfg, extra)
     path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return cfg
+
+
+def replace_lost_choices(extra, choices):
+    """Where the model the user chose is not complete any more (they deleted its files) and the one setup would
+    use is, that one takes its place. Returns what to tell the user."""
+    from .models import CHOSEN, SECTION
+    out = []
+    for role, section in SECTION.items():
+        name = choices.current(role)
+        if section not in (choices.mine.get(CHOSEN) or []) or (name in choices.names(role) and not choices.missing(role, name)):
+            continue
+        other = (extra.get(section) or {}).get("profile") or (choices.base.get(section) or {}).get("profile")
+        if other == name or other not in choices.names(role) or choices.missing(role, other):
+            continue
+        choices.mine[section]["profile"] = other
+        choices.mine[CHOSEN] = [key for key in choices.mine[CHOSEN] if key != section]
+        out.append(f"{name} is not complete any more: {role} are made with {other} now")
+    if out:
+        choices.save()
+    return out
 
 
 def torch_index(cat, driver, gpu=""):
@@ -673,7 +698,12 @@ def main(argv=None):
         elif args.cmd == "config":
             packs = installed_packs(cat, args.comfy_dir)
             stale = [p["config"] for p in cat["packs"] if p.get("config") and p["id"] not in packs]
-            cfg = write_local_config(args.comfy_dir, args.python, pack_config(cat, packs), stale=stale)
+            from .models import Choices
+            extra = pack_config(cat, packs)
+            write_local_config(args.comfy_dir, args.python, extra, stale=stale)
+            for line in replace_lost_choices(extra, Choices()):
+                print(line)
+            cfg = load_json(LOCAL_CONFIG)
             used = [f"{what} profile {cfg[what]['profile']}" for what in ("stills", "video") if (cfg.get(what) or {}).get("profile")]
             print(", ".join([f"wrote {LOCAL_CONFIG.name}: ComfyUI {cfg['comfy_dir']}"] + used))
             for path in add_workflows(cat, packs, args.comfy_dir):

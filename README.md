@@ -54,10 +54,34 @@ was interrupted, and offers the packs that are not installed yet.
 
 The **ComfyAvatar** shortcut (`ComfyAvatar.cmd`) opens a menu: make a test picture, make a photoset from a
 set file, open the pictures folder, open ComfyUI in the browser, check the installation, add model packs,
-see the models on this PC, and open a command window where `avatar ...` and `studio ...` run the two tools
+choose the models in use, see the models on this PC, and open a command window where `avatar ...` and `studio ...` run the two tools
 with the right Python.
 
-**Uninstalling a model.** *Models on this PC* (in the setup window, or number 7 in the menu) lists every model
+**Choosing the models.** *Models in use* (in the setup window, or number 7 in the menu) is where you switch, at
+any time after the install:
+
+- **Photos**: Z-Image-Turbo or Moody Moss Mix. **Video clips**: one of the three Wan 2.2 profiles. A model that is
+  not installed yet says which pack brings it.
+- **Change its files**: another file for any part of a model, also one you downloaded yourself: put the
+  `.safetensors` file in the right folder of ComfyUI's `models`, and it appears in the list. Photos and the
+  **illustrated accounts** (`studio.py`) also take their own steps and guidance (CFG); a fine-tune often wants others
+  than the model it comes from. *Back to the standard files* undoes it all.
+- The list leaves out files made for another kind of model (it reads that from the file's header); a file it does not
+  recognise is offered and says so.
+- The choice is kept when setup runs again. It counts for what is made from then on: finished pictures stay, and an
+  account's batches that are already planned keep the model they were planned with.
+
+The same in a console, with ComfyUI's Python:
+
+```
+python avatar.py models                                          what is in use, and what else is here
+python avatar.py use photos moody-moss                           or z-image
+python avatar.py use photos --file model=my-model.safetensors --steps 12 --cfg 1
+python avatar.py use accounts anima-turbo --file model=anima-turbo-v1.2b.safetensors
+python avatar.py use photos z-image --reset                      the standard files and settings again
+```
+
+**Uninstalling a model.** *Models on this PC* (in the setup window, or number 8 in the menu) lists every model
 file it finds in the ComfyUI folders of this PC: where it is, its size, the packs that use it, and the other
 places that hold the same file when it was linked instead of copied (its space is free once all of them are
 deleted). *Show in folder* opens Explorer with the file selected. Delete it there: setup itself never deletes
@@ -94,6 +118,10 @@ What the installer does, for the technical reader (`installer/install.ps1`, `ins
   the video profile; the settings of a pack that is gone are taken out. A pack's ComfyUI workflow is copied
   to `user\default\workflows\ComfyAvatar-<name>`, never over one that is there. Then puts the shortcut on
   the desktop.
+- A choice made under *Models in use* also goes into `config.local.json` (`comfyavatar/models.py` writes it;
+  `config.json` and `studio/studio.yaml` are never changed). `"chosen"` there lists the profiles you picked yourself,
+  which setup then leaves alone; if a chosen model's files are gone and another one is complete, setup goes over to
+  that one and says so.
 - Everything stays in this folder: delete the folder (and the shortcut) to remove it all. Do not move the
   folder after installing: the Python environment records its own path. If it was moved, run the
   installer again and it rebuilds the environment.
@@ -122,6 +150,9 @@ Security, for the technical reader. What was checked on 2026-12-13, and what it 
 - The setup window opens only the https pages of the catalog, hands the worker its choices as quoted
   arguments, and stops only the worker it started. Setup deletes no model: a test fails if a script gains a
   delete of anything but its own small files and a damaged download.
+- *Models in use* offers only `.safetensors` files (numbers, no code) that lie in ComfyUI's own model folders, by the
+  name ComfyUI lists them under; a path that leaves those folders, and older formats that can carry code (`.ckpt`,
+  `.pt`), are refused. A file you bring yourself has no checksum in the catalog: get it from a source you trust.
 - No password, API key or token is asked for, stored or logged; `config.local.json`, `runtime\` and
   `ComfyUI\` stay out of git.
 - What it still trusts: the Python packages (PyTorch from download.pytorch.org, ComfyUI's
@@ -143,7 +174,9 @@ python avatar.py dataset example sets/knit-living-room.json sets/day-out.json
 python avatar.py train   example
 ```
 
-`plan` and `run` take `--profile z-image` or `--profile moody-moss` to choose the picture model for one run.
+`plan` and `run` take `--profile z-image` or `--profile moody-moss` to choose the picture model for one run; `use`
+(above) changes it for good. One set is made with one model: where a set's folder holds pictures of another model,
+`run` asks whether to keep them in a folder of their own and make the set again (`--again` says yes beforehand).
 
 Every command that generates starts ComfyUI if none answers on the configured port and stops it again
 afterwards. Run the same command again after an interruption: finished pictures and clips are skipped.
@@ -199,21 +232,21 @@ Options of `run`: `--count N`, `--chunk N`, `--profile NAME`, `--allow-repeats`,
 | `moody-moss` | [Moody Moss Mix](https://civitai.com/models/3007871?modelVersionId=3512901) V7.2 int8 (`stills.profiles`), a photo fine-tune of MOSS-Image, for 16 GB cards | 25 steps at CFG 3, with a negative prompt |
 
 `stills.profile` in the config picks the one `run` uses; the installer sets it to `moody-moss` once that pack
-is installed. One set is made with one model: `run` refuses to mix two in a folder and says which flag goes on
-with the first.
+is installed, unless you chose one yourself under *Models in use*.
 
 - **Why this file.** The maker offers two free quantized files of each version, fp8 and int8 (convrot), both
   about 4.7 GB; full precision is paid. The maker calls int8 the faster one, and [a test of another model on a
   4060 Ti 16 GB](https://civarchive.com/articles/38967/krea2-fp8-vs-int8-convrot-why-is-int8-faster-on-my-rtx-4060-ti)
-  found the same. V7.2 was the newest version on 2026-12-14. For another version change the file's entry in
-  `installer/models.json` (address, size, sha256) and its name under `stills.profiles` and in the workflow.
+  found the same. V7.2 was the newest version on 2026-12-14. To use another version, put its file in
+  `models/diffusion_models` and choose it under *Models in use*. To have the installer bring another one, change the
+  file's entry in `installer/models.json` (address, size, sha256), its name under `stills.profiles` and the workflow.
 - **It is slower than Z-Image**: 25 steps that each run the model twice, against 8 that run it once. How long a
   picture takes on a 4060 Ti has not been measured.
 - **LoRAs belong to one model family.** A persona's `lora` and `body_loras` count as Z-Image LoRAs unless they
   say `"base": "moss-image"`; `run` leaves out those of the other family and says so. So the figure sliders and a
   LoRA trained here do nothing on `moody-moss`: the persona's text alone makes the face and figure.
 - **In ComfyUI itself** the workflow is `workflows/moody-moss-mix.json` (the installer adds it to ComfyUI's
-  Workflows list). It needs ComfyUI 0.42 or later.
+  Workflows list). There you choose the model in the workflow's own *Load Diffusion Model* node. It needs ComfyUI 0.42 or later.
 - **Licence**: no selling of the pictures, and credit to catlover1937. The maker also asks that the file not be
   uploaded elsewhere.
 
@@ -350,6 +383,7 @@ The shipped lists are fashion and swimwear, nothing explicit.
 | `Install ComfyAvatar.cmd`, `installer/` | the one-click installer: `install.ps1` (the steps), `window.ps1` and `window.xaml` (the setup window), `models.json` (the packs: every model's address, size and sha256; also what `check` points to), `menu.ps1` (the menu of `ComfyAvatar.cmd`), `common.ps1` (the search for models on this PC) |
 | `workflows/` | ComfyUI workflows to open in ComfyUI itself |
 | `comfyavatar/install.py` | the packs, the checked and resumable downloads, `config.local.json` |
+| `comfyavatar/models.py` | which models are in use, and switching them |
 | `runtime/`, `ComfyUI/` | what the installer puts here (uv, Python and its cache; ComfyUI with its `.venv`); not in git |
 | `sets/first-picture.json`, `personas/demo.json` | the menu's test picture: one picture of its own persona, in a pose the set defines itself |
 | `sets/look-*.json`, `personas/look-*.json` | five popular online looks on the test persona's body and sliders, twelve pictures each: four on the beach and four in a hotel bedroom in the same black bikini (one kneeling on the bed, bent forward on her hands), then four in that country's popular glamour-photo style (its own outfit, place, angle and lighting): Chinese Douyin (`demo.json` itself), Korean, Japanese, Taiwanese and Vietnamese; "Make a photoset" in the menu lists them |
@@ -482,9 +516,14 @@ The installer, run on the same laptop on 2026-12-12 (driver 610.74), into a copy
     keep going, continue after a stop, a server that does not answer, delete a model and look again, the
     workflow copy, a second start while it is open, the menu's entry, and a test picture that fails. Every page
     was drawn in light and dark.
+  - *Models in use*, clicked through the same way with stand-in files that carry the real headers: another picture
+    model, another file in a sub-folder with a space and an accent, a wrong number, undo, an account's file, and the
+    question when the window closes with changes. The names it writes are the ones ComfyUI itself lists, compared on
+    the laptop's own models. No picture was made with a swapped file.
 - The tests: `tests/test_install.py` (41: the catalog against the configs, packs, resumed and refused downloads
   against a local server, reuse, sign-in files, the progress lines, `config.local.json`, the driver-to-PyTorch
-  rule), `tests/test_stills.py` (the picture models among them) and `tests/test_window.py` (7, on Windows: the
+  rule), `tests/test_stills.py` (the picture models among them), `tests/test_models.py` (28: telling files apart, choosing,
+  refusing, setup keeping the choice) and `tests/test_window.py` (7, on Windows: the
   search for models, the window's pages, no deleting).
 
 Not run: a real sign-in download from Civitai through the window, a whole new ComfyUI installed through the

@@ -21,6 +21,7 @@ Without the window (all optional):
   -ListModels             list the model files on this PC and where they are, then stop
 Windows:
   -Models                 open the window at its list of installed models
+  -InUse                  open the window where the models to use are chosen
   -Preview folder         draw every page of the window into pictures there and stop (for testing)
   -Theme light|dark|contrast   the window's colours (default: as Windows is set)
 Used by the window itself: -Hosted, -Events, -SkipFile.
@@ -35,6 +36,7 @@ param(
     [switch]$NoShortcut,
     [switch]$ListModels,
     [switch]$Models,
+    [switch]$InUse,
     [string]$Preview,
     [ValidateSet('', 'light', 'dark', 'contrast')][string]$Theme = '',
     [switch]$Hosted,
@@ -363,7 +365,7 @@ try {
         if ($ComfyDir) { $again += @('-ComfyDir', $ComfyDir) }
         if ($Reuse) { $again += @('-Reuse', (($Reuse -join '|') + '|')) }
         if ($Theme) { $again += @('-Theme', $Theme) }
-        foreach ($name in @('NewComfy', 'NoShortcut', 'Models')) { if (Get-Variable $name -ValueOnly) { $again += "-$name" } }
+        foreach ($name in @('NewComfy', 'NoShortcut', 'Models', 'InUse')) { if (Get-Variable $name -ValueOnly) { $again += "-$name" } }
         Write-Host 'Opening ComfyAvatar setup...'
         $ready = New-Object Threading.EventWaitHandle($false, 'ManualReset', 'Local\ComfyAvatar-window-ready')
         $window = Start-Process -FilePath $PowerShellExe -ArgumentList (($again | ForEach-Object { Format-Arg $_ }) -join ' ') -WorkingDirectory $App -WindowStyle Hidden -PassThru
@@ -389,7 +391,7 @@ try {
     if ($windowed) {
         . (Join-Path $PSScriptRoot 'window.ps1')
         $start = @{ Gpu = $gpu; RamGB = $ramGB; Mode = $mode; ExistingDir = $existing; Packs = $Packs; Reuse = @($Reuse)
-                    NoShortcut = [bool]$NoShortcut; Page = $(if ($Models) { 'models' } else { 'choose' }); Theme = $Theme; Preview = $Preview }
+                    NoShortcut = [bool]$NoShortcut; Page = $(if ($Models) { 'models' } elseif ($InUse) { 'use' } else { 'choose' }); Theme = $Theme; Preview = $Preview }
         exit (Show-Setup $start)
     }
     if ($ListModels) {

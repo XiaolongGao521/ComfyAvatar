@@ -358,8 +358,8 @@ function Find-Obstacle {
 
 function Show-Page([string]$Page) {
     $S.Page = $Page
-    $pages = @{ choose = $W.PageChoose; install = $W.PageInstall; finish = $W.PageFinish; models = $W.PageModels }
-    $navs = @{ choose = $W.NavChoose; install = $W.NavInstall; finish = $W.NavFinish; models = $W.NavModels }
+    $pages = @{ choose = $W.PageChoose; install = $W.PageInstall; finish = $W.PageFinish; use = $W.PageUse; models = $W.PageModels }
+    $navs = @{ choose = $W.NavChoose; install = $W.NavInstall; finish = $W.NavFinish; use = $W.NavUse; models = $W.NavModels }
     foreach ($key in $pages.Keys) { Set-Shown $pages[$key] ($key -eq $Page) }
     $W.NavChoose.IsEnabled = $S.Phase -ne 'install'
     $W.NavInstall.IsEnabled = $S.Phase -eq 'install'
@@ -371,6 +371,7 @@ function Show-Page([string]$Page) {
         $pages[$Page].BeginAnimation([Windows.UIElement]::OpacityProperty, $fade)
     }
     if ($Page -eq 'models') { Update-Models; Update-Scan }
+    if ($Page -eq 'use') { Update-UseData }
     Update-Foot
 }
 
@@ -410,6 +411,13 @@ function Update-Foot {
             if ($S.Outcome -eq 'done') { Set-Foot '' '' $log 'Close' 'Open ComfyAvatar' (-not $S.Job) }
             else { Set-Foot '' '' $log 'Close' $(if ($S.Outcome -eq 'stopped') { 'Continue' } else { 'Try again' }) }
         }
+        'use' {
+            $free = -not $S.Job
+            if ($S.UseSaving) { Set-Foot 'Saving...' '' '' '' '' }
+            elseif ($S.AskSave) { Set-Foot 'Save the changes?' '' '' 'Discard' 'Save' $free }
+            elseif (Get-UseChanges) { Set-Foot 'Not saved yet' $(if ($S.Phase -eq 'install') { 'You can save once the installation is done.' }) '' 'Undo' 'Save' $free }
+            else { Set-Foot '' 'For everything made from now on. Finished pictures and clips stay as they are.' '' $(if ($S.Start.Page -eq 'use' -and $S.Phase -eq 'choose') { 'Close' } else { '' }) '' }
+        }
         'models' {
             $sum = [double]0
             foreach ($m in $S.Found) { $sum += $m.Bytes }
@@ -427,6 +435,7 @@ function Invoke-First {
             if ($S.Outcome -eq 'done') { Start-Process -FilePath (Join-Path $App 'ComfyAvatar.cmd') -WorkingDirectory $App; $Window.Close() }
             else { Start-Install }
         }
+        'use' { $S.CloseSaved = $S.AskSave; $S.AskSave = $false; Invoke-Use (Get-UseChanges) }
         'models' { $Window.Close() }
     }
 }
@@ -438,6 +447,12 @@ function Invoke-Second {
             $S.Stopping = $true
             Update-Foot
             Stop-Job2
+        }
+        'use' {
+            $close = $S.AskSave -or -not (Get-UseChanges)
+            $S.AskSave = $false
+            Show-Use
+            if ($close) { $Window.Close() }
         }
         'models' { Start-Scan; Update-Foot }
         default { $Window.Close() }
@@ -745,6 +760,9 @@ function Show-End {
                 Add-Summary 'skip' $pack.title $(if ($names) { "Not finished: $($names -join ' and ') was skipped. Download it from its page, then run setup again: it looks in your Downloads folder first." } else { 'Not finished. Run setup again to get the rest.' })
             }
         }
+        foreach ($pair in @(@('stills', 'moss', 'picture'), @('video-small', 'video', 'video'))) {
+            if ($state[$pair[0]] -eq 0 -and $state[$pair[1]] -eq 0) { Add-Summary 'info' "Two $($pair[2]) models are installed" 'Choose which one is used under Models in use, now or at any time.' }
+        }
     } elseif ($S.Outcome -eq 'stopped') {
         Set-Mark $W.EndIcon 'info'
         $W.EndTitle.Text = 'Setup was stopped'
@@ -820,6 +838,188 @@ function Show-TestPicture([string]$Path) {
     $W.TestText.Text = "It works. The picture is $Path"
 }
 
+# ---- models in use -------------------------------------------------------------------------------
+# comfyavatar\models.py knows what can be chosen and writes the choice down; here it is only drawn.
+
+function Update-UseData {
+    # Read the choices again when the page is opened or come back to, unless there are changes to save.
+    if ($S.Start.Preview -or $S.UseSaving -or (Get-UseChanges)) { return }
+    if (-not $S.UseTime -or ((Get-Date) - $S.UseTime).TotalSeconds -gt 2) { $S.UseWanted = $true }   # Watch-Work starts it once nothing else runs
+    if (-not $S.Use) { Show-Use }
+}
+
+function Invoke-Use([string[]]$Changes) {
+    # Ask for the choices, or save changes to them. Either way the answer is the choices as they are then.
+    if ($S.Job) { return }
+    $S.UseWanted = $false
+    $S.UseTime = Get-Date
+    $comfy = Get-ConfiguredComfy
+    $S.UseReady = [bool]($comfy -and $comfy.Python)
+    if (-not $S.UseReady) { $S.Use = $null; $S.UseText = ''; Show-Use; return }
+    $S.UseSaving = [bool]$Changes
+    $S.UseAnswer = ''
+    $S.UseError = ''
+    $what = if ($Changes) { @('set') + $Changes } else { @('show') }
+    Start-Beside $comfy.Python (@('-X', 'utf8', '-m', 'comfyavatar.models') + $what) { param($line)
+        if ($line.StartsWith('{')) { $S.UseAnswer = $line } elseif ($line.Trim()) { $S.UseError = $line.Trim() -replace '^stopped:\s*', '' }
+    } { param($code) Complete-Use $code }
+    Update-Foot
+}
+
+function Complete-Use([int]$Code) {
+    $saved = $S.UseSaving
+    $S.UseSaving = $false
+    $ok = $Code -eq 0 -and $S.UseAnswer
+    if ($saved) {
+        $W.UseNoteText.Text = if ($ok) { 'Saved. Pictures, clips and batches made from now on use this.' } else { "Not saved: $($S.UseError)" }
+        $W.UseNote.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, $(if ($ok) { 'AccentSoft' } else { 'DangerSoft' }))
+        Set-Shown $W.UseNote $true
+        $W.PageUse.ScrollToTop()
+    }
+    if ($ok -and ($saved -or $S.UseAnswer -cne $S.UseText)) {
+        $S.UseText = $S.UseAnswer
+        $S.Use = $S.UseAnswer | ConvertFrom-Json
+        Show-Use
+    } elseif (-not $S.Use) { Show-Use }
+    $close = $S.CloseSaved -and $ok
+    $S.CloseSaved = $false
+    Update-Foot
+    if ($close) { $Window.Close() }
+}
+
+function Show-Use {
+    # Draw the choices as they are saved.
+    $W.UseRoles.Children.Clear()
+    $S.UseRows = [ordered]@{}
+    Set-Shown $W.UseBar (-not $S.Use -and -not $S.UseError -and $S.UseReady -ne $false -and $S.Phase -ne 'install')
+    $empty = if ($S.Use) { '' } elseif ($S.UseReady -eq $false) { 'Install ComfyAvatar first. Then you choose here what it works with.' }
+             elseif ($S.UseError) { "The models could not be read: $($S.UseError)" } elseif ($S.Phase -eq 'install') { 'You can choose here once the installation is done.' }
+    Set-Words $W.UseEmpty "$empty"
+    if (-not $S.Use) { return }
+    $S.Filling = $true
+    foreach ($role in $S.Use.roles) {
+        $group = New-Row 'RoleGroup' @('Name', 'About', 'Rows')
+        $group.Name.Text = $role.title
+        $group.About.Text = $role.text
+        foreach ($p in $role.profiles) { Add-UseRow $group $role $p }
+        [void]$W.UseRoles.Children.Add($group.Root)
+    }
+    $S.Filling = $false
+    Update-Use
+}
+
+function Add-UseRow($Group, $Role, $Model) {
+    $key = "$($Role.id)/$($Model.id)"
+    $row = New-Row $(if ($Role.profile) { 'UseRow' } else { 'UseRowPlain' }) @('Pick', 'Name', 'About', 'State', 'StateIcon', 'StateText', 'Change', 'Slots', 'SlotRows', 'Numbers', 'Steps', 'Cfg', 'Standard')
+    $row.Role = $Role
+    $row.Model = $Model
+    $row.Lists = @{}
+    $row.Name.Text = $Model.title
+    Set-Words $row.About "$($Model.text)"
+    $changed = { if (-not $S.Filling) { $S.AskSave = $false; Update-Use } }
+    if ($row.Pick) {
+        $row.Pick.GroupName = "use-$($Role.id)"
+        $row.Pick.IsChecked = $Role.profile -eq $Model.id
+        [Windows.Automation.AutomationProperties]::SetName($row.Pick, "$($Role.title): $($Model.title)")
+        $row.Pick.add_Checked($changed)
+    }
+    foreach ($slot in $Model.slots) {
+        $one = New-Row 'SlotRow' @('Name', 'Files')
+        $one.Name.Text = $slot.label
+        [Windows.Automation.AutomationProperties]::SetName($one.Files, "$($Model.title): $($slot.label)")
+        if (-not $slot.present) { Add-FileChoice $one.Files $slot.file 'not on this PC' $true }
+        foreach ($o in $slot.options) { Add-FileChoice $one.Files $o.name "$(Format-GB $o.size)$(if (-not $o.known) { ', kind not recognised' })" ($o.name -ceq $slot.file) }
+        $one.Files.add_SelectionChanged($changed)
+        $row.Lists[$slot.key] = $one.Files
+        [void]$row.SlotRows.Children.Add($one.Root)
+    }
+    $row.Steps.Text = "$($Model.settings.steps)"
+    $row.Cfg.Text = "$($Model.settings.cfg)"
+    Set-Shown $row.Numbers ($null -ne $Model.settings.steps)
+    [Windows.Automation.AutomationProperties]::SetName($row.Steps, "$($Model.title): steps")
+    [Windows.Automation.AutomationProperties]::SetName($row.Cfg, "$($Model.title): guidance, CFG")
+    $row.Steps.add_TextChanged($changed)
+    $row.Cfg.add_TextChanged($changed)
+    foreach ($b in @($row.Change, $row.Standard)) { $b.Tag = $key }
+    [Windows.Automation.AutomationProperties]::SetName($row.Change, "Change the files of $($Model.title)")
+    [Windows.Automation.AutomationProperties]::SetName($row.Standard, "Back to the standard files of $($Model.title)")
+    $row.Change.add_Click({ $S.UseOpen[$this.Tag] = -not $S.UseOpen[$this.Tag]; Update-Use })
+    $row.Standard.add_Click({ Reset-UseRow $this.Tag })
+    $S.UseRows[$key] = $row
+    Add-Row $Group.Rows $row
+}
+
+function Add-FileChoice($List, [string]$File, [string]$Note, [bool]$Selected) {
+    $item = New-Object Windows.Controls.ComboBoxItem
+    $item.Content = "$File   ($Note)"
+    $item.Tag = $File
+    [void]$List.Items.Add($item)
+    if ($Selected) { $List.SelectedItem = $item }
+}
+
+function Reset-UseRow([string]$Key) {
+    # The standard files and numbers in the boxes; Save writes them.
+    $row = $S.UseRows[$Key]
+    $S.Filling = $true
+    foreach ($slot in $row.Model.slots) {
+        $list = $row.Lists[$slot.key]
+        $item = @($list.Items | Where-Object { $_.Tag -ceq $slot.standard })[0]
+        if ($item) { $list.SelectedItem = $item } else { Add-FileChoice $list $slot.standard 'not on this PC' $true }
+    }
+    if ($null -ne $row.Model.settings.steps) { $row.Steps.Text = "$($row.Model.standard_settings.steps)"; $row.Cfg.Text = "$($row.Model.standard_settings.cfg)" }
+    $S.Filling = $false
+    $S.AskSave = $false
+    Update-Use
+}
+
+function Get-UseChanges {
+    # What differs from what is saved, the way comfyavatar\models.py takes it: role/model/key=value, then role=model.
+    foreach ($key in @($S.UseRows.Keys)) {
+        $row = $S.UseRows[$key]
+        foreach ($slot in $row.Model.slots) {
+            $file = [string]$row.Lists[$slot.key].SelectedItem.Tag
+            if ($file -and $file -cne $slot.file) { "$key/$($slot.key)=$file" }
+        }
+        if ($null -eq $row.Model.settings.steps) { continue }
+        foreach ($pair in @(@('steps', $row.Steps), @('cfg', $row.Cfg))) {
+            $text = $pair[1].Text.Trim().Replace(',', '.')
+            if ($text -ne "$($row.Model.settings.($pair[0]))") { "$key/$($pair[0])=$(if ($text) { $text } else { '?' })" }
+        }
+    }
+    foreach ($row in @($S.UseRows.Values)) { if ($row.Pick -and $row.Pick.IsChecked -and $row.Role.profile -ne $row.Model.id) { "$($row.Role.id)=$($row.Model.id)" } }
+}
+
+function Update-Use {
+    # What each line says and allows, with the files picked right now.
+    foreach ($key in @($S.UseRows.Keys)) {
+        $row = $S.UseRows[$key]
+        $gone = @()
+        $own = $false
+        foreach ($slot in $row.Model.slots) {
+            $file = $row.Lists[$slot.key].SelectedItem.Tag
+            if (@($slot.options | ForEach-Object { $_.name }) -cnotcontains $file) { $gone += $file }
+            if ($file -cne $slot.standard) { $own = $true }
+            $row.Lists[$slot.key].ToolTip = $file
+        }
+        $used = -not $row.Pick -or $row.Pick.IsChecked
+        if ($row.Pick) { $row.Pick.IsEnabled = $used -or -not $gone }
+        $get = if ($row.Model.pack) { "To get it, tick `"$($row.Model.pack)`" under Choose." } else { 'Put its files in ComfyUI''s models folder.' }
+        if ($gone -and $used -and $gone.Count -lt @($row.Model.slots).Count) { $kind = 'warn'; $text = "Not on this PC: $($gone -join ', '). $get Or choose another file." }
+        elseif ($gone) { $kind = 'info'; $text = "Not installed. $get" }
+        elseif ($own) { $kind = 'info'; $text = 'With files you chose yourself.' }
+        else { $text = '' }
+        Set-Shown $row.State ($text -ne '')
+        if ($text) { Set-Mark $row.StateIcon $kind; $row.StateText.Text = $text }
+        $choice = @($row.Model.slots | Where-Object { @($_.options).Count }).Count -gt 0
+        $open = $choice -and [bool]$S.UseOpen[$key]
+        Set-Shown $row.Change $choice
+        Set-Shown $row.Slots $open
+        Set-Shown $row.Standard ($own -or "$($row.Model.settings.steps)/$($row.Model.settings.cfg)" -ne "$($row.Model.standard_settings.steps)/$($row.Model.standard_settings.cfg)")
+        $row.Change.Content = if ($open) { 'Hide its files' } else { 'Change its files' }
+    }
+    if ($S.Page -eq 'use') { Update-Foot }
+}
+
 # ---- models on this PC ---------------------------------------------------------------------------
 
 function Update-Models {
@@ -864,7 +1064,10 @@ function Update-Settings {
     $S.Baseline = $now
     if (-not $same -or -not $gone) { return }
     $S.Gone = @($Catalog.packs | Where-Object { $gone -contains $_.id } | ForEach-Object { $_.title }) -join ', '
-    Start-Beside $comfy.Python @('-X', 'utf8', '-m', 'comfyavatar.install', 'config', '--comfy-dir', $comfy.Dir, '--python', $comfy.Python) { } { param($code)
+    Start-Beside $comfy.Python @('-X', 'utf8', '-m', 'comfyavatar.install', 'config', '--comfy-dir', $comfy.Dir, '--python', $comfy.Python) { param($line)
+        if ($line -match 'not complete any more: (.+)$') { $S.Gone += ". From now on $($Matches[1].Trim())" }
+    } { param($code)
+        $S.UseTime = $null   # the page Models in use has to be read again
         $W.ModelsNoteText.Text = if ($code -eq 0) { "No longer installed: $($S.Gone). The settings are updated." } else { "No longer installed: $($S.Gone). The settings could not be updated: run Install once." }
         Set-Shown $W.ModelsNote $true
         Update-Foot
@@ -877,6 +1080,7 @@ function Watch-Work {
     # Every 100 ms: the worker's lines, the search's result; the slower looks at the drive every two seconds.
     Read-Job
     if ($S.Scan) { Read-Scan; if (-not $S.Scan) { Update-Settings } }
+    if ($S.UseWanted -and -not $S.Job -and $S.Page -eq 'use') { Invoke-Use }
     if ($S.DirTyped -and ((Get-Date) - $S.DirTyped).TotalMilliseconds -gt 350) {
         $S.DirTyped = $null
         $was = $S.Dir
@@ -916,6 +1120,7 @@ function New-SetupWindow($Start) {
     }
     $script:S = @{ Start = $Start; Phase = 'choose'; Page = 'choose'; Dir = ''; Found = @(); Folders = @(); Extra = @($Start.Reuse | Where-Object { $_ }); Reuse = @()
                    Lines = New-Object Collections.Generic.List[string]; SkipFile = (Join-Path $Runtime "skip-$PID"); Downloads = (Get-DownloadsFolder)
+                   UseRows = [ordered]@{}; UseOpen = @{}; UseText = ''
                    Looked = (Get-Date); Began = (Get-Date); ScanTime = [datetime]::MinValue; Steps = [ordered]@{}; Files = [ordered]@{}; SignIns = [ordered]@{} }
     Set-Theme $(if ($Start.Theme) { $Start.Theme } else { Get-WindowsTheme })
     $icon = [Windows.Media.Imaging.BitmapDecoder]::Create((New-Object Uri (Join-Path $PSScriptRoot 'comfyavatar.ico')), 'None', 'OnLoad')
@@ -964,10 +1169,11 @@ function New-SetupWindow($Start) {
     $W.First.add_Click({ Invoke-First })
     $W.Second.add_Click({ Invoke-Second })
     $W.Third.add_Click({ if (Test-Path -LiteralPath "$($S.LogPath)") { Start-Process -FilePath "$env:SystemRoot\System32\notepad.exe" -ArgumentList "`"$($S.LogPath)`"" } })
-    $W.NavChoose.Uid = 'choose'; $W.NavInstall.Uid = 'install'; $W.NavFinish.Uid = 'finish'; $W.NavModels.Uid = 'models'
-    foreach ($nav in @($W.NavChoose, $W.NavInstall, $W.NavFinish, $W.NavModels)) {
+    $W.NavChoose.Uid = 'choose'; $W.NavInstall.Uid = 'install'; $W.NavFinish.Uid = 'finish'; $W.NavUse.Uid = 'use'; $W.NavModels.Uid = 'models'
+    foreach ($nav in @($W.NavChoose, $W.NavInstall, $W.NavFinish, $W.NavUse, $W.NavModels)) {
         $nav.add_Checked({
             if ($S.Page -eq $this.Uid) { return }   # Show-Page ticked it
+            $S.AskSave = $false
             if ($this.Uid -eq 'choose' -and $S.Phase -eq 'finish') { $S.Phase = 'choose'; Update-Choose }
             Show-Page $this.Uid
         })
@@ -995,9 +1201,11 @@ function Show-Setup($Start) {
         $timer.Interval = [TimeSpan]::FromMilliseconds(100)
         $timer.add_Tick({ Watch-Work })
         $Window.add_ContentRendered({ [void]$Window.Activate(); $ready = $null; if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ComfyAvatar-window-ready', [ref]$ready)) { [void]$ready.Set(); $ready.Dispose() } })
-        $Window.add_Activated({ if ($S.Page -eq 'models') { Update-Scan } })   # back from Explorer
+        $Window.add_Activated({ if ($S.Page -eq 'models') { Update-Scan } elseif ($S.Page -eq 'use') { Update-UseData } })   # back from Explorer
         $Window.add_Closing({
             if ($S.Phase -eq 'install' -and $S.Job) { $_.Cancel = $true; $S.AskStop = $true; $S.CloseAfter = $true; Show-Page 'install'; [void]$W.First.Focus() }
+            elseif ($S.UseSaving) { $_.Cancel = $true; $S.CloseSaved = $true }
+            elseif (Get-UseChanges) { $_.Cancel = $true; $S.AskSave = $true; Show-Page 'use'; [void]$W.First.Focus() }
         })
         Read-ComfyChoice
         Start-Scan

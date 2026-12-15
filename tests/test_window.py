@@ -108,7 +108,7 @@ class Scripts(unittest.TestCase):
             done = powershell("-STA", "-File", str(SETUP / "install.ps1"), "-Preview", d, "-Theme", "dark")
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             pictures = sorted(p.name for p in Path(d).glob("*.png"))
-            self.assertEqual(len(pictures), 12, pictures)
+            self.assertEqual(len(pictures), 14, pictures)
             self.assertTrue(all((Path(d) / name).stat().st_size > 20000 for name in pictures))
 
 

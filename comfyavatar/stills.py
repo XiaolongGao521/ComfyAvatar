@@ -5,6 +5,7 @@ loads once per chunk.
 """
 import json
 import random
+import re
 import time
 from pathlib import Path
 
@@ -270,13 +271,29 @@ def write_manifest(set_dir, spec, cfg, jobs, times):
 
 
 def made_with(set_dir):
-    """The stills profile the set's pictures were made with, as its manifest records it, or None.
-    A manifest from before there were profiles is Z-Image's."""
+    """The model the set's pictures were made with, as its manifest records it: (profile, model file), or None.
+    A manifest from before there were profiles is Z-Image's; the file is None where it does not say."""
     try:
         data = json.loads((Path(set_dir) / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return (data.get("model") or {}).get("profile", Z_IMAGE)
+    model = data.get("model") or {}
+    return model.get("profile", Z_IMAGE), model.get("unet")
+
+
+def set_aside(set_dir, label):
+    """Rename a set's folder, so the set can be made again beside it. Returns where the pictures are now."""
+    set_dir = Path(set_dir)
+    label = re.sub(r"[^A-Za-z0-9._-]+", "-", label).strip("-.")
+    for n in range(1, 1000):
+        new = set_dir.with_name(f"{set_dir.name}-{label}" + (f"-{n}" if n > 1 else ""))
+        if not new.exists():
+            break
+    try:
+        set_dir.rename(new)
+    except OSError as e:
+        raise SetError(f"{set_dir} could not be renamed ({e.strerror}): close what has it open, such as a picture or ComfyUI")
+    return new
 
 
 def read_manifest(set_dir):

@@ -281,7 +281,7 @@ class GraphAndResume(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             cfg = dict(core.load_config(ROOT / "config.json"), comfy_dir=d, output_dir=d)
             args = argparse.Namespace(config=None, set_file=str(ROOT / "sets" / "first-picture.json"), count=None,
-                                      allow_repeats=False, url=None, keep_server=False, chunk=None, no_sheet=True)
+                                      allow_repeats=False, url=None, keep_server=False, again=False, chunk=None, no_sheet=True)
             out = io.StringIO()
             with mock.patch.object(cli, "load_config", lambda path=None: cfg), mock.patch.object(cli, "Server", FakeServer), \
                     mock.patch.object(cli, "installed", lambda url, node, field: have), \
@@ -386,9 +386,9 @@ class Profiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertIsNone(stills.made_with(d))
             stills.write_manifest(d, dict(spec(), persona="personas/example.json"), self.MOSS, jobs, {})
-            self.assertEqual(stills.made_with(d), "moody-moss")
+            self.assertEqual(stills.made_with(d), ("moody-moss", self.MOSS["stills"]["profiles"]["moody-moss"]["unet"]))
             (Path(d) / "manifest.json").write_text(json.dumps({"model": CFG["model"]}), encoding="utf-8")
-            self.assertEqual(stills.made_with(d), "z-image")  # from before there were profiles
+            self.assertEqual(stills.made_with(d), ("z-image", CFG["model"]["unet"]))  # from before there were profiles
 
     def test_one_set_is_not_made_with_two_models(self):
         with tempfile.TemporaryDirectory() as d:
@@ -397,12 +397,14 @@ class Profiles(unittest.TestCase):
             folder.mkdir(parents=True)
             jobs, _ = stills.plan_jobs(spec(count=1), LIBRARY)
             stills.write_manifest(folder, dict(spec(), persona="personas/example.json"), cfg, jobs, {})
+            (folder / f"{jobs[0]['name']}_00001_.png").write_bytes(b"png")
             with mock.patch.object(cli, "load_config", return_value=cfg), \
-                    mock.patch.object(stills, "pending_jobs", side_effect=lambda where, jobs: jobs[1:]), \
+                    mock.patch.object(cli.sys, "stdin", None), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
                 code = cli.main(["run", str(ROOT / "sets" / "knit-living-room.json"), "--count", "2", "--profile", "moody-moss"])
             self.assertEqual(code, 1)
-            self.assertIn("one set is made with one model", err.getvalue())
+            self.assertIn("--again", err.getvalue())
+            self.assertEqual(len(list(folder.glob("*.png"))), 1)
 
     def test_an_old_comfyui_is_told_what_it_lacks(self):
         nodes = set(cli.NODES["stills"]) | {"EmptySD3LatentImage"}

@@ -69,6 +69,18 @@ function Write-Preview([string]$Folder) {
         Show-Page 'models'
         Save-Page '6-models'
 
+        $sample = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $App 'tests\window_models.json') | ConvertFrom-Json
+        $S.Use = $sample
+        $S.UseReady = $true
+        Show-Use
+        Show-Page 'use'
+        Save-Page '13-use'
+        $S.UseOpen['photos/z-image'] = $true
+        $S.UseRows['photos/z-image'].Lists.unet.SelectedIndex = 1
+        Update-Use
+        Save-Page '14-use-files'
+        Show-Use   # as Undo does
+
         $S.Phase = 'install'
         Initialize-Progress (Get-Ticked) $true
         $S.ComfyReady = $false

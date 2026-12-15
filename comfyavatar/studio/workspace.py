@@ -221,6 +221,10 @@ class Studio:
             path = self.root / "studio.yaml"
             given = load_yaml(path) if path.exists() else {}
             self._settings = merge(DEFAULT_SETTINGS, given)
+            # The files chosen for a stack on this PC ("avatar.py use accounts ...", in config.local.json).
+            mine = (self.cfg.get("studio") or {}).get("stacks") or {}
+            stacks = self._settings.get("stacks") or {}
+            self._settings["stacks"] = {name: merge(stack, mine.get(name) or {}) for name, stack in stacks.items()}
         return self._settings
 
     def stack(self, name):

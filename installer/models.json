@@ -150,7 +150,7 @@
     {
       "id": "moss", "default_vram_gb": 16,
       "title": "Realistic photos, newer model",
-      "text": "Moody Moss Mix V7.2 (int8), for 16 GB cards. Once installed, photosets are made with it instead of Z-Image.",
+      "text": "Moody Moss Mix V7.2 (int8), for 16 GB cards. Once installed, photosets are made with it; you can switch back under Models in use.",
       "notes": "Its licence does not allow selling the pictures, and asks you to credit its maker, catlover1937.",
       "files": ["moody-moss-int8", "qwen35-9b-int8", "flux2-vae-small"], "key": "moody-moss-int8",
       "min_vram_gb": 16, "min_ram_gb": 32, "min_comfyui": "0.42.0",

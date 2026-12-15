@@ -6,6 +6,8 @@
     python avatar.py video   sets/knit-living-room.json --clips 8
     python avatar.py dataset example sets/knit-living-room.json sets/day-out.json
     python avatar.py train   example
+    python avatar.py models
+    python avatar.py use     photos moody-moss
 """
 import argparse
 import json
@@ -13,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import install, lora, stills, video
+from . import install, lora, models, stills, video
 from .core import (
     Server, SetError, call, check_name, chunks, input_dir, installed, load_config, load_library, load_set,
     output_dir, set_dir_of, validate_persona,
@@ -70,16 +72,32 @@ def cmd_plan(args):
     print(f"\n{len(jobs)} pictures for set \"{spec['name']}\" at {cfg['width']}x{cfg['height']}; nothing was generated.")
 
 
+def one_model(set_dir, model, again):
+    """A set is made with one model. Where its folder holds pictures of another one, they are put aside under
+    another name when the user wants that (--again, or a yes to the question), else the run is refused."""
+    before = stills.made_with(set_dir)
+    if before is None or not any(set_dir.glob("*.png")):
+        return
+    profile, file = before
+    if profile == model["profile"] and file in (None, model["unet"]):
+        return
+    old, new = (profile, model["profile"]) if profile != model["profile"] else (file, model["unet"])
+    print(f"{set_dir} holds pictures made with {old}, and this run would use {new}. One set is made with one model.", flush=True)
+    if not again and sys.stdin and sys.stdin.isatty():
+        again = input("Keep those pictures in a folder of their own and make the set again? (y/n) ").strip().lower() in ("y", "yes")
+    if not again:
+        back = f"--profile {profile}" if profile != model["profile"] else f"\"avatar.py use photos {profile} --file model={file}\""
+        raise SetError(f"nothing was made. Add --again to keep those pictures in a folder of their own and make the set with {new}, "
+                       f"or go on with {old}: {back}")
+    print(f"the pictures made with {old} are now in {stills.set_aside(set_dir, profile if profile != model['profile'] else Path(file).stem)}", flush=True)
+
+
 def cmd_run(args):
     cfg, spec, jobs = prepare(args)
     set_dir = set_dir_of(cfg, spec)
+    one_model(set_dir, stills.model_of(cfg), args.again)
     set_dir.mkdir(parents=True, exist_ok=True)
     todo = stills.pending_jobs(set_dir, jobs)
-    profile = stills.model_of(cfg)["profile"]
-    before = stills.made_with(set_dir)
-    if len(todo) < len(jobs) and before not in (None, profile):
-        raise SetError(f"{set_dir} holds pictures made with {before}, and this run would use {profile}: one set is made with one model. "
-                       f"Move or delete that folder to make the set again, or add --profile {before} to go on with it")
     print(f"set \"{spec['name']}\": {len(jobs)} pictures, {len(jobs) - len(todo)} already there, {len(todo)} to make -> {set_dir}", flush=True)
     times = {}
     t0 = time.time()
@@ -327,6 +345,8 @@ def main(argv=None):
         if name == "run":
             p.add_argument("--chunk", type=int, help="pictures per submission (default: config chunk)")
             p.add_argument("--no-sheet", action="store_true", help="skip the contact sheets")
+            p.add_argument("--again", action="store_true",
+                           help="where the set holds pictures of another model, keep them in a folder of their own and make the set again")
 
     p = command("video", cmd_video, "animate the set's pictures into clips and join them into one MP4", server=True)
     p.add_argument("set_file")
@@ -353,6 +373,18 @@ def main(argv=None):
     p.add_argument("--replace", action="store_true", help="overwrite a LoRA of this name that is already installed")
 
     command("check", cmd_check, "say which model files each stage still needs", server=True)
+
+    p = sub.add_parser("models", help="which models are in use, and which others are here to use")
+    p.set_defaults(fn=models.cmd_models)
+    p = sub.add_parser("use", help="make the pictures, clips or accounts with another model or other files")
+    p.add_argument("role", help="photos, clips or accounts")
+    p.add_argument("model", nargs="?", help="the model (default: the one in use)")
+    p.add_argument("--file", action="append", metavar="WHICH=FILE", help="another file for it, for example model=my-model.safetensors")
+    p.add_argument("--steps", help="sampling steps (photos, accounts)")
+    p.add_argument("--cfg", help="how closely the prompt is followed (photos, accounts)")
+    p.add_argument("--reset", action="store_true", help="its standard files and settings again")
+    p.add_argument("--anyway", action="store_true", help="also a file that is missing or looks made for another model")
+    p.set_defaults(fn=models.cmd_use)
 
     args = ap.parse_args(argv)
     try:

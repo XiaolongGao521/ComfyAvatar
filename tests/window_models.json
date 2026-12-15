@@ -1,0 +1,211 @@
+{
+ "comfy_dir": "D:\\ComfyUI",
+ "roles": [
+  {
+   "id": "photos",
+   "title": "Photos",
+   "text": "avatar.py: photosets and the test picture",
+   "profile": "z-image",
+   "profiles": [
+    {
+     "id": "z-image",
+     "title": "Z-Image-Turbo",
+     "text": "Quick: 8 steps. Takes the figure sliders and the LoRAs trained here.",
+     "ready": true,
+     "pack": "Realistic photos",
+     "slots": [
+      {
+       "key": "unet",
+       "word": "model",
+       "label": "Model",
+       "file": "z_image_turbo_int8_convrot.safetensors",
+       "standard": "z_image_turbo_int8_convrot.safetensors",
+       "present": true,
+       "options": [
+        {
+         "name": "z_image_turbo_int8_convrot.safetensors",
+         "size": 6227702579,
+         "known": true
+        },
+        {
+         "name": "my-z-image-tune.safetensors",
+         "size": 6227702579,
+         "known": true
+        },
+        {
+         "name": "old-file.safetensors",
+         "size": 6549825126,
+         "known": false
+        }
+       ]
+      },
+      {
+       "key": "clip",
+       "word": "text-encoder",
+       "label": "Text encoder",
+       "file": "qwen_3_4b_fp8_mixed.safetensors",
+       "standard": "qwen_3_4b_fp8_mixed.safetensors",
+       "present": true,
+       "options": [
+        {
+         "name": "qwen_3_4b_fp8_mixed.safetensors",
+         "size": 5583457484,
+         "known": true
+        }
+       ]
+      },
+      {
+       "key": "vae",
+       "word": "vae",
+       "label": "VAE",
+       "file": "ae.safetensors",
+       "standard": "ae.safetensors",
+       "present": true,
+       "options": [
+        {
+         "name": "ae.safetensors",
+         "size": 332859965,
+         "known": true
+        }
+       ]
+      }
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1
+     },
+     "standard_settings": {
+      "steps": 8,
+      "cfg": 1
+     }
+    },
+    {
+     "id": "moody-moss",
+     "title": "Moody Moss Mix",
+     "text": "Newer: 25 steps, for 16 GB cards. Works without those LoRAs.",
+     "ready": true,
+     "pack": "Realistic photos, newer model",
+     "slots": [
+      {
+       "key": "unet",
+       "word": "model",
+       "label": "Model",
+       "file": "Moody-Moss-Mix-V7.2_00001__clean-int8_convrot.safetensors",
+       "standard": "Moody-Moss-Mix-V7.2_00001__clean-int8_convrot.safetensors",
+       "present": true,
+       "options": [
+        {
+         "name": "Moody-Moss-Mix-V7.2_00001__clean-int8_convrot.safetensors",
+         "size": 5046586572,
+         "known": true
+        }
+       ]
+      }
+     ],
+     "settings": {
+      "steps": 25,
+      "cfg": 3
+     },
+     "standard_settings": {
+      "steps": 25,
+      "cfg": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "clips",
+   "title": "Video clips",
+   "text": "avatar.py video, and the clips of studio.py",
+   "profile": "wan22-5b",
+   "profiles": [
+    {
+     "id": "wan22-14b-fast",
+     "title": "Wan 2.2 14B, fast",
+     "text": "4 steps with the speed-up LoRAs, for 16 GB cards.",
+     "ready": false,
+     "pack": "Video, best quality",
+     "slots": [
+      {
+       "key": "vae",
+       "word": "vae",
+       "label": "VAE",
+       "file": "wan_2.1_vae.safetensors",
+       "standard": "wan_2.1_vae.safetensors",
+       "present": false,
+       "options": []
+      }
+     ],
+     "settings": {},
+     "standard_settings": {}
+    },
+    {
+     "id": "wan22-5b",
+     "title": "Wan 2.2 5B",
+     "text": "The smaller model, for cards under 12 GB.",
+     "ready": true,
+     "pack": "Video, smaller model",
+     "slots": [
+      {
+       "key": "vae",
+       "word": "vae",
+       "label": "VAE",
+       "file": "wan2.2_vae.safetensors",
+       "standard": "wan2.2_vae.safetensors",
+       "present": true,
+       "options": [
+        {
+         "name": "wan2.2_vae.safetensors",
+         "size": 1395864371,
+         "known": true
+        }
+       ]
+      }
+     ],
+     "settings": {},
+     "standard_settings": {}
+    }
+   ]
+  },
+  {
+   "id": "accounts",
+   "title": "Illustrated accounts",
+   "text": "studio.py: batches planned from now on",
+   "profile": null,
+   "profiles": [
+    {
+     "id": "anima-turbo",
+     "title": "Anima Turbo",
+     "text": "The illustrated model every account runs on.",
+     "ready": true,
+     "pack": "Illustrated pictures and the safety filter",
+     "slots": [
+      {
+       "key": "unet",
+       "word": "model",
+       "label": "Model",
+       "file": "anima-turbo-v1.1.safetensors",
+       "standard": "anima-turbo-v1.1.safetensors",
+       "present": true,
+       "options": [
+        {
+         "name": "anima-turbo-v1.1.safetensors",
+         "size": 4187593113,
+         "known": true
+        }
+       ]
+      }
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1
+     },
+     "standard_settings": {
+      "steps": 8,
+      "cfg": 1
+     }
+    }
+   ]
+  }
+ ]
+}
