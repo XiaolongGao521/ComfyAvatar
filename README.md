@@ -385,6 +385,31 @@ The installer, run on the same laptop on 2026-12-12 (driver 610.74), into a copy
   profile, looking down, walking toward the camera) and sitting on the sand. A test keeps it so.
   Made again with the new wording and full sliders: the test picture (seed 7103) and each look set's
   trend picture as the menu makes it (picture 10, seed 7112). All six dressed, two hands each, in place.
+- Cosplayers (2026-12-13, test copy only): four more personas on the same body and full sliders, each
+  in an original costume (no existing character), both hands placed, four pictures each: very pale,
+  platinum blonde with blue eyes as an elven ranger in a forest; very pale, copper-red hair, green eyes
+  and freckles as a witch in a candlelit library; a Black woman with deep brown skin and Douyin-style
+  makeup on her own features, in a long black wig, as a xianxia swordswoman in a bamboo grove; and a
+  light-skinned Black woman with the same makeup and her own curls in two buns, in a cyberpunk qipao in
+  a neon alley (no fox-eye lift or tape: the look comes from makeup and styling). 3 of 16 came out
+  topless and were set aside unseen: one witch (seed 7103) and two swordswomen (7104, 7105), whose robes
+  came out worn open; the structured costumes (elf corset, qipao) kept all eight dressed. The light-skinned
+  persona reads medium-brown under the neon. Hands were where the prompt put them in all 13 kept.
+  A rerun of the swordswoman in closed, high-collared robes was made but not checked: the cosplay
+  was dropped for the 2.5D bed set below.
+- 2.5D bed set (2026-12-13, test copy only): five women with one Douyin styling (the test persona's
+  face, makeup and a sleek straight bob; only ethnicity, skin, eye and hair colour change): Chinese,
+  very pale blonde with blue eyes, very pale redhead with green eyes, a Black woman with deep brown
+  skin and a light-skinned Black woman, in the black bikini on the bed, four each at seeds 7103-7106.
+  The style asks for the semi-realistic 2.5D anime look (a real adult rendered like a high-end 3D
+  game character). First try, with the style line last and the shot a "photograph": the pictures
+  stayed photographs, 6 of the 8 pale pictures lost the top and were set aside unseen, and both Black
+  women came out with heavy contour glam, looking alike. Second try, with the render named first in
+  the shot, light Douyin makeup spelled out and the bikini top named: 20 of 20 dressed, the Chinese,
+  blonde and redhead in the 2.5D look, the light-skinned woman clearly lighter, but both Black women
+  drifted into a Western 3D-cartoon style and all sat upright instead of leaning. Third try, naming
+  the Chinese game-art style and "on her hands and knees": 20 of 20 dressed, nearly the same pictures,
+  because the seeds set the composition and the wording barely moved it.
 - The `figure` pack (2026-12-13): with the three sliders taken out of the test copy's ComfyUI,
   `python -m comfyavatar.install get figure` downloaded the bust and hip sliders from Civitai and took the
   waist slider from the Downloads folder, where it had been saved from the browser; all three checksums
