@@ -9,6 +9,11 @@ The ComfyAvatar menu: what the desktop shortcut (ComfyAvatar.cmd) opens.
 param([string]$Run, [switch]$NoOpen)
 
 $ErrorActionPreference = 'Stop'
+if ($NoOpen) {   # the setup window reads what this prints
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+    $env:PYTHONUTF8 = '1'
+    $env:PYTHONUNBUFFERED = '1'
+}
 . (Join-Path $PSScriptRoot 'common.ps1')
 $App = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $App
@@ -79,6 +84,14 @@ function Start-Photoset {
     if (Test-Path -LiteralPath $folder) { Invoke-Item -LiteralPath $folder }
 }
 
+function Open-Setup([string]$Page) {
+    # The setup window, until it is closed (it has a hidden console of its own); then the settings it may have changed.
+    $line = (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', (Join-Path $PSScriptRoot 'install.ps1'), '-Hosted') + @($Page | Where-Object { $_ }) |
+        ForEach-Object { Format-Arg $_ }) -join ' '
+    Write-Host 'The setup window opens. This menu goes on when you close it.'
+    Start-Process -FilePath $PowerShellExe -ArgumentList $line -WorkingDirectory $App -WindowStyle Hidden -Wait
+}
+
 function Start-ComfyUI {
     if (-not (Test-Path -LiteralPath (Join-Path $Comfy 'main.py'))) {
         Write-Host "No main.py in ${Comfy}: start your ComfyUI the way you usually do." -ForegroundColor Yellow
@@ -117,7 +130,8 @@ while ($true) {
     Write-Host '  4  Open ComfyUI in the browser'
     Write-Host '  5  Check the installation'
     Write-Host '  6  Add model packs (opens the setup window)'
-    Write-Host '  7  Open a command window (avatar.py, studio.py)'
+    Write-Host '  7  Models on this PC (where they are, to remove them)'
+    Write-Host '  8  Open a command window (avatar.py, studio.py)'
     Write-Host '  0  Close'
     $choice = Read-Host 'Choose'
     switch ($choice.Trim()) {
@@ -126,8 +140,9 @@ while ($true) {
         '3' { New-Item -ItemType Directory -Force $SetsOut | Out-Null; Invoke-Item -LiteralPath $SetsOut }
         '4' { Start-ComfyUI }
         '5' { [void](Invoke-Avatar @('check')) }
-        '6' { [void](Start-Native $PowerShellExe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'install.ps1'))); $cfg = Get-Settings }
-        '7' { Open-CommandWindow }
+        '6' { Open-Setup; $cfg = Get-Settings }
+        '7' { Open-Setup '-Models'; $cfg = Get-Settings }
+        '8' { Open-CommandWindow }
         '0' { exit 0 }
         default { Write-Host 'Type a number from the list.' }
     }

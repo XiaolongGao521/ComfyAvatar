@@ -22,24 +22,27 @@ first: no Python, no Git, no ComfyUI.
 1. Put this folder somewhere with a short path, for example `C:\ComfyAvatar` (from GitHub: *Code* >
    *Download ZIP*, then unzip it).
 2. Double-click **`Install ComfyAvatar.cmd`**. If Windows asks whether to run it, choose *Run*.
-3. The setup window shows the graphics card, the memory and the free space of this PC. Choose:
+3. The setup window opens. On the left it shows the graphics card, the memory and the free space of this
+   PC. Choose:
    - **ComfyUI**: install a new one in this folder (about 6.5 GB with PyTorch), or use one you already
      have (the folder with `main.py`; the outer folder of a portable build works too).
-   - **Models to download**: tick the packs. A pack this PC's card or memory is too small for says so in red.
-   - **Model files already downloaded?** (optional): a folder that already holds some of them, such as an
-     older ComfyUI's `models` folder. Files found there are linked or copied, and checked, instead of
-     downloaded.
-4. Click **Install**. The rest runs on its own; the first install downloads about 3 GB of ComfyUI and
-   PyTorch plus the models. One step may need you: the waist slider of **Figure sliders** is only given
-   to a signed-in Civitai account, so your browser opens its page. Sign in (a free account will do) and
-   click *Download*; setup finds the file in your Downloads folder, checks it and carries on. Press Enter
-   in the setup window to skip it: the pictures are then made without it, and the next run of the
-   installer offers it again. At the end it offers to make a test picture.
+   - **Models**: tick the packs. Each says what it downloads, what is installed, which of its files are on
+     this PC already, and when the card or memory is too small for it.
+   - **Use model files already on this PC**: setup looks in the ComfyUI folders it finds by itself. Files
+     found there are linked (or copied from another drive) and checked instead of downloaded. *Add a
+     folder* names one it did not find.
+4. Click **Install**. The page shows the whole progress with speed and time left, each step, and each file.
+   Two packs hold one file that Civitai only gives to a signed-in account (the main file of **Realistic
+   photos, newer model**, the waist slider of **Figure sliders**). Setup shows those at the top from the
+   start: *Open the page*, sign in (a free account will do) and download the file; setup finds it in your
+   Downloads folder, checks it and carries on. *Skip* goes on without it, and the next run offers it again.
+   *Stop* keeps what has arrived. At the end you can make a test picture in the same window.
 5. From then on, start it with the **ComfyAvatar** shortcut on the desktop.
 
 | Pack | What it is for | Download | Wants |
 |---|---|---|---|
 | Realistic photos (`stills`) | `avatar.py` photosets and the test picture | 11.3 GB | a 6 GB card |
+| Realistic photos, newer model (`moss`) | `avatar.py` photosets with [Moody Moss Mix](https://civitai.com/models/3007871?modelVersionId=3512901) V7.2 int8 instead of Z-Image, and its workflow in ComfyUI ([more](#the-two-picture-models)); ticked from the start on a 16 GB card; needs a Civitai sign-in, its licence does not allow selling the pictures and asks for credit to catlover1937 | 14.1 GB | a 16 GB card and 32 GB of memory |
 | Figure sliders (`figure`) | the test persona's slim waist, bigger bust and wider hips (three Civitai LoRAs; the waist one needs a Civitai sign-in, and its licence does not allow selling the pictures) | 46 MB | a 6 GB card |
 | Illustrated pictures and the safety filter (`anime`) | the `studio.py` accounts, and the image tagger every batch must pass | 5.6 GB | a 6 GB card |
 | Video, smaller model (`video-small`) | Wan 2.2 5B clips; makes `wan22-5b` the video profile | 16.9 GB | an 8 GB card |
@@ -51,11 +54,25 @@ was interrupted, and offers the packs that are not installed yet.
 
 The **ComfyAvatar** shortcut (`ComfyAvatar.cmd`) opens a menu: make a test picture, make a photoset from a
 set file, open the pictures folder, open ComfyUI in the browser, check the installation, add model packs,
-and open a command window where `avatar ...` and `studio ...` run the two tools with the right Python.
+see the models on this PC, and open a command window where `avatar ...` and `studio ...` run the two tools
+with the right Python.
 
-What the installer does, for the technical reader (`installer/install.ps1`, `installer/models.json`,
-`comfyavatar/install.py`):
+**Uninstalling a model.** *Models on this PC* (in the setup window, or number 7 in the menu) lists every model
+file it finds in the ComfyUI folders of this PC: where it is, its size, the packs that use it, and the other
+places that hold the same file when it was linked instead of copied (its space is free once all of them are
+deleted). *Show in folder* opens Explorer with the file selected. Delete it there: setup itself never deletes
+a model. When you come back to the window it looks again, and takes a pack that is gone out of the settings.
+In a console, `"Install ComfyAvatar.cmd" -ListModels` prints the same list.
 
+What the installer does, for the technical reader (`installer/install.ps1`, `installer/window.ps1`,
+`installer/models.json`, `comfyavatar/install.py`):
+
+- The window (WPF, light or dark as Windows is set) installs nothing itself: it starts `install.ps1 -Yes
+  -Events` hidden and draws the progress lines that prints. What the steps print is in
+  `runtime\setup-details.log`.
+- It looks for models in the chosen ComfyUI, the folders its `extra_model_paths.yaml` names, and ComfyUI,
+  portable ComfyUI and Stability Matrix folders at the top of a drive or of your own folders, or one level
+  down. It reads names and sizes only.
 - Reads the card and its driver with `nvidia-smi`. PyTorch comes from the CUDA 13.0 index for a driver of
   580 or later, from the CUDA 12.6 index for 560 to 579 (an RTX 50 card needs 580); an older driver stops
   the install with a link to NVIDIA's driver page.
@@ -67,19 +84,23 @@ What the installer does, for the technical reader (`installer/install.ps1`, `ins
 - Downloads each model from Hugging Face (Anima Turbo and the figure sliders from Civitai) to
   `<name>.part`, resumes it after a dropped connection or a new run, and keeps it only if its size and
   sha256 match the catalog.
-- A model marked `"login"` in the catalog (the waist slider) is never fetched by the tool, so no password
-  or API key passes through it. In the window mode its page opens in the browser and setup waits up to
-  10 minutes for a file of the right size in the Downloads folder (a browser's `name (1)` copy counts
-  too), links or copies it and keeps it only if its sha256 matches; the user's copy is left where it is.
-  With `-Yes` it only says where to get the file.
-- Writes `config.local.json`: the ComfyUI folder, its Python and, from the installed packs, the video
-  profile. Then puts the shortcut on the desktop.
+- A model marked `"login"` in the catalog is never fetched by the tool, so no password or API key passes
+  through it. From the window its page opens in the browser, and setup waits for a file of the right size
+  in the Downloads folder (a browser's `name (1)` copy counts too): 30 minutes, and for as long as a
+  download is still growing there. It links or copies the file and keeps it only if its sha256 matches; the
+  user's copy is left where it is. Another model file that arrives instead is named. Without the file that
+  a pack stands on (`"key"`), the rest of that pack is not downloaded. With `-Yes` it only says where to get it.
+- Writes `config.local.json`: the ComfyUI folder, its Python and, from the installed packs, the stills and
+  the video profile; the settings of a pack that is gone are taken out. A pack's ComfyUI workflow is copied
+  to `user\default\workflows\ComfyAvatar-<name>`, never over one that is there. Then puts the shortcut on
+  the desktop.
 - Everything stays in this folder: delete the folder (and the shortcut) to remove it all. Do not move the
   folder after installing: the Python environment records its own path. If it was moved, run the
   installer again and it rebuilds the environment.
 - Without the window: `"Install ComfyAvatar.cmd" -Packs stills,anime -Yes`, plus `-ComfyDir D:\ComfyUI`
-  to use an existing ComfyUI, `-Reuse D:\old\models` and `-NoShortcut`. Its log is `runtime\install.log`.
-- `python -m comfyavatar.install status` lists the packs and what each still needs;
+  to use an existing ComfyUI, `-Reuse "D:\old\models|E:\more"` and `-NoShortcut`. Its log is
+  `runtime\install.log`.
+- `python -m comfyavatar.install status` lists the packs, where their files are and what each still needs;
   `python -m comfyavatar.install get video-small` downloads one later (`--browser` opens the page of a
   sign-in file and waits for it).
 
@@ -98,6 +119,9 @@ Security, for the technical reader. What was checked on 2026-12-13, and what it 
   nodes or ComfyUI-Manager are installed. Models are `.safetensors` (no pickled code), the tagger an ONNX
   file; persona LoRA names cannot hold `..`, a drive or a leading `/`. The pipeline reads YAML with
   `safe_load`.
+- The setup window opens only the https pages of the catalog, hands the worker its choices as quoted
+  arguments, and stops only the worker it started. Setup deletes no model: a test fails if a script gains a
+  delete of anything but its own small files and a damaged download.
 - No password, API key or token is asked for, stored or logged; `config.local.json`, `runtime\` and
   `ComfyUI\` stay out of git.
 - What it still trusts: the Python packages (PyTorch from download.pytorch.org, ComfyUI's
@@ -118,6 +142,8 @@ python avatar.py video   sets/knit-living-room.json --clips 8
 python avatar.py dataset example sets/knit-living-room.json sets/day-out.json
 python avatar.py train   example
 ```
+
+`plan` and `run` take `--profile z-image` or `--profile moody-moss` to choose the picture model for one run.
 
 Every command that generates starts ComfyUI if none answers on the configured port and stops it again
 afterwards. Run the same command again after an interruption: finished pictures and clips are skipped.
@@ -147,7 +173,8 @@ Everything a set produces lands in `<ComfyUI>/output/sets/<set name>/`:
 
 | Stage | Files | Download |
 |---|---|---|
-| Stills | Z-Image-Turbo int8, its text encoder and VAE | 11.3 GB |
+| Stills, `z-image` (default) | Z-Image-Turbo int8, its text encoder and VAE | 11.3 GB |
+| Stills, `moody-moss` | Moody Moss Mix V7.2 int8 (sign in to download), Qwen3.5 9B int8, the small Flux 2 VAE | 14.1 GB |
 | The test persona's figure (optional) | [ZIT Waist Slider](https://civitai.com/models/2241642) (sign in to download), [Bust Slider](https://civitai.com/models/2263217), [ZIT Hip Slider](https://civitai.com/models/2232311), into `models/loras` | 46 MB |
 | Video, `wan22-14b-fast` (default) | Wan 2.2 14B high + low noise, two 4-step LoRAs, text encoder, VAE | 35.4 GB |
 | Video, `wan22-5b` | Wan 2.2 5B, text encoder, its VAE | 16.9 GB |
@@ -162,7 +189,33 @@ share of the pictures. Within a look no pose is used twice: with this model the 
 gives a near-copy, so a look can hold only as many pictures as it has poses (20 generic ones in
 `library.json` plus the place's own). Ask for more and the builder makes the distinct ones and says so.
 
-Options of `run`: `--count N`, `--chunk N`, `--allow-repeats`, `--no-sheet`.
+Options of `run`: `--count N`, `--chunk N`, `--profile NAME`, `--allow-repeats`, `--no-sheet`.
+
+### The two picture models
+
+| Profile | What it is | Sampling |
+|---|---|---|
+| `z-image` | Z-Image-Turbo int8 (`model` in the config), for cards from 6 GB | 8 steps, no CFG |
+| `moody-moss` | [Moody Moss Mix](https://civitai.com/models/3007871?modelVersionId=3512901) V7.2 int8 (`stills.profiles`), a photo fine-tune of MOSS-Image, for 16 GB cards | 25 steps at CFG 3, with a negative prompt |
+
+`stills.profile` in the config picks the one `run` uses; the installer sets it to `moody-moss` once that pack
+is installed. One set is made with one model: `run` refuses to mix two in a folder and says which flag goes on
+with the first.
+
+- **Why this file.** The maker offers two free quantized files of each version, fp8 and int8 (convrot), both
+  about 4.7 GB; full precision is paid. The maker calls int8 the faster one, and [a test of another model on a
+  4060 Ti 16 GB](https://civarchive.com/articles/38967/krea2-fp8-vs-int8-convrot-why-is-int8-faster-on-my-rtx-4060-ti)
+  found the same. V7.2 was the newest version on 2026-12-14. For another version change the file's entry in
+  `installer/models.json` (address, size, sha256) and its name under `stills.profiles` and in the workflow.
+- **It is slower than Z-Image**: 25 steps that each run the model twice, against 8 that run it once. How long a
+  picture takes on a 4060 Ti has not been measured.
+- **LoRAs belong to one model family.** A persona's `lora` and `body_loras` count as Z-Image LoRAs unless they
+  say `"base": "moss-image"`; `run` leaves out those of the other family and says so. So the figure sliders and a
+  LoRA trained here do nothing on `moody-moss`: the persona's text alone makes the face and figure.
+- **In ComfyUI itself** the workflow is `workflows/moody-moss-mix.json` (the installer adds it to ComfyUI's
+  Workflows list). It needs ComfyUI 0.42 or later.
+- **Licence**: no selling of the pictures, and credit to catlover1937. The maker also asks that the file not be
+  uploaded elsewhere.
 
 Writing prompts that work (from the tests of 2026-12-02):
 
@@ -176,8 +229,8 @@ Writing prompts that work (from the tests of 2026-12-02):
 - A pose that covers the mouth sets `"masked": true`, which leaves the lips out of the persona.
 - Describe the garment exactly (length, neckline): loose wording lets it drift between pictures.
 
-On a 16 GB card raise `chunk` (for example to 60), and you may name the full-precision model
-`z_image_turbo_bf16.safetensors` under `model.unet`.
+On a 16 GB card raise `chunk` (for example to 60), and for the `z-image` profile you may name the
+full-precision model `z_image_turbo_bf16.safetensors` under `model.unet`.
 
 ## Video
 
@@ -294,7 +347,8 @@ The shipped lists are fashion and swimwear, nothing explicit.
 | `avatar.py`, `comfyavatar/` | the tool: `core.py` (rules, files, ComfyUI client), `stills.py`, `video.py`, `lora.py`, `cli.py` |
 | `config.json` | where ComfyUI is, the picture size, the model files and settings of all three stages |
 | `config.local.json` | this machine's own values, laid over `config.json`; not in git (the installer writes it) |
-| `Install ComfyAvatar.cmd`, `installer/` | the one-click installer: `install.ps1` (the window and the steps), `models.json` (the packs: every model's address, size and sha256; also what `check` points to), `menu.ps1` (the menu of `ComfyAvatar.cmd`), `common.ps1` |
+| `Install ComfyAvatar.cmd`, `installer/` | the one-click installer: `install.ps1` (the steps), `window.ps1` and `window.xaml` (the setup window), `models.json` (the packs: every model's address, size and sha256; also what `check` points to), `menu.ps1` (the menu of `ComfyAvatar.cmd`), `common.ps1` (the search for models on this PC) |
+| `workflows/` | ComfyUI workflows to open in ComfyUI itself |
 | `comfyavatar/install.py` | the packs, the checked and resumable downloads, `config.local.json` |
 | `runtime/`, `ComfyUI/` | what the installer puts here (uv, Python and its cache; ComfyUI with its `.venv`); not in git |
 | `sets/first-picture.json`, `personas/demo.json` | the menu's test picture: one picture of its own persona, in a pose the set defines itself |
@@ -304,7 +358,7 @@ The shipped lists are fashion and swimwear, nothing explicit.
 | `sets/*.json` | one set: persona, picture count, seed, and its looks (outfit + place, and optionally a `style` line for that look's lighting and film look in place of the library's) |
 | `studio.py`, `comfyavatar/studio/` | the account pipeline: `workspace.py` (folders, account rules, kill switch), `lint.py`, `templates.py`, `batches.py`, `graphs.py`, `scheduler.py`, `filters.py`, `review.py`, `package.py`, `voice.py`, `metrics.py`, `cli.py` |
 | `studio/` | the pipeline folder: `studio.yaml`, `accounts/<slug>/config.yaml` and `templates/`; its output folders are not in git |
-| `tests/` | `python -m unittest discover -s tests -t .` (with ComfyUI's Python) |
+| `tests/` | `python -m unittest discover -s tests -t .` (with ComfyUI's Python); `"Install ComfyAvatar.cmd" -Preview <folder>` draws every page of the setup window into pictures (`window_preview.ps1`) |
 
 ## What has been run, and what has not
 
@@ -418,17 +472,29 @@ The installer, run on the same laptop on 2026-12-12 (driver 610.74), into a copy
   before downloading. The test picture was made again after its pose got both hands placed (seed 7103,
   the three sliders): bikini on. Not run: the full `install.ps1` window on a fresh PC with the
   browser sign-in, and the menu's test picture after this change (the graphics card was busy).
-- The setup window was drawn for this PC both ways (a new ComfyUI, and the configured `C:\dev\ComfyUI`
-  with its packs shown as installed); on this 1080p screen at 150 % the pack list scrolls.
-- The tests: `tests/test_install.py` (19: the catalog against the configs, packs, resumed and refused
-  downloads against a local server, reuse, `config.local.json`, the driver-to-PyTorch rule).
+- The setup window and the `moss` pack (2026-12-15). **No model was downloaded for this, and no picture has been
+  made with Moody Moss Mix**: the 6 GB laptop cannot run it. What was checked:
+  - ComfyUI 0.46, running on the processor with empty files in place of the models, accepted the
+    `moody-moss` graph of a three-picture set and stopped only where it had to load the first empty file. The
+    workflow file opens in ComfyUI and gives the same graph.
+  - The window, clicked through on the laptop in a copy of this folder with tiny stand-in models and a stand-in
+    ComfyUI, in a path with a space and an accent: install with files found on the PC, skip a sign-in file, stop,
+    keep going, continue after a stop, a server that does not answer, delete a model and look again, the
+    workflow copy, a second start while it is open, the menu's entry, and a test picture that fails. Every page
+    was drawn in light and dark.
+- The tests: `tests/test_install.py` (41: the catalog against the configs, packs, resumed and refused downloads
+  against a local server, reuse, sign-in files, the progress lines, `config.local.json`, the driver-to-PyTorch
+  rule), `tests/test_stills.py` (the picture models among them) and `tests/test_window.py` (8, on Windows: the
+  search for models, the window's pages, no deleting).
 
-Not run: a click on Install in the window (the window and the install were run, but apart), a PC without
-NVIDIA's driver or with an older one, the `anime` and video packs' downloads, using an existing portable
-or Desktop ComfyUI through the installer, and a non-English Windows.
+Not run: a real sign-in download from Civitai through the window, a whole new ComfyUI installed through the
+window (the same steps ran without it on 2026-12-12), a PC without NVIDIA's driver or with an older one, the
+`anime` and video packs' downloads, using an existing portable or Desktop ComfyUI through the installer, the
+window under a real high-contrast theme, and a non-English Windows.
 
 Not run anywhere yet:
 
+- A picture with the `moody-moss` profile: its quality, its time and its memory use on a 16 GB card are unknown.
 - A real Wan 2.2 clip: no video model is installed on the laptop, and the 14B models need the 16 GB card.
   Clip times, how well each motion line is followed, and how the face holds through a clip are unknown.
 - A full LoRA training run and what the resulting LoRA does to the pictures.

@@ -40,6 +40,23 @@
       "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors",
       "size": 335304388, "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38"
     },
+    "moody-moss-int8": {
+      "name": "Moody-Moss-Mix-V7.2_00001__clean-int8_convrot.safetensors", "dir": "models/diffusion_models",
+      "url": "https://civitai.com/api/download/models/3512901?fileId=3428882",
+      "page": "https://civitai.com/models/3007871?modelVersionId=3512901", "login": "civitai",
+      "pick": "The page offers two files. Take the int8 one, not the fp8 one its main button may give.",
+      "size": 5088901904, "sha256": "0b3eb61aa9a960165e2f43cf7b09dd281503a6d1315f30b1169384168d7ee096"
+    },
+    "qwen35-9b-int8": {
+      "name": "qwen3.5_9b_int8_convrot.safetensors", "dir": "models/text_encoders",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+      "size": 9748121532, "sha256": "32e3787472f708fa5f83624acbf5ef23f7fc89c439e05065ea57cfe5a97f025a"
+    },
+    "flux2-vae-small": {
+      "name": "flux2-vae_small.safetensors", "dir": "models/vae",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae_small.safetensors",
+      "size": 249521340, "sha256": "d8d52ba036475f5fb07c8b435e176d3d97ebfa82f0d1a1c317f9cc1e25bd013b"
+    },
     "anima-turbo": {
       "name": "anima-turbo-v1.1.safetensors", "dir": "models/diffusion_models",
       "url": "https://civitai.com/api/download/models/3263843",
@@ -131,9 +148,20 @@
       "min_vram_gb": 6
     },
     {
+      "id": "moss", "default_vram_gb": 16,
+      "title": "Realistic photos, newer model",
+      "text": "Moody Moss Mix V7.2 (int8), for 16 GB cards. Once installed, photosets are made with it instead of Z-Image.",
+      "notes": "Its licence does not allow selling the pictures, and asks you to credit its maker, catlover1937.",
+      "files": ["moody-moss-int8", "qwen35-9b-int8", "flux2-vae-small"], "key": "moody-moss-int8",
+      "min_vram_gb": 16, "min_ram_gb": 32, "min_comfyui": "0.42.0",
+      "config": {"stills": {"profile": "moody-moss"}},
+      "workflow": "moody-moss-mix.json"
+    },
+    {
       "id": "figure", "default": true,
       "title": "Figure sliders",
-      "text": "Three small LoRAs from Civitai that give the test persona her slim waist, bigger bust and wider hips. The waist slider needs a free Civitai account: your browser opens its page, you sign in and click Download, and setup takes the file from your Downloads folder. Its licence does not allow selling the pictures it helps make.",
+      "text": "Three small LoRAs from Civitai that give the test persona her slim waist, bigger bust and wider hips on Z-Image pictures (the newer model makes them without).",
+      "notes": "The waist slider's licence does not allow selling the pictures it helps make.",
       "files": ["waist-slider", "bust-slider", "hip-slider"],
       "min_vram_gb": 6
     },

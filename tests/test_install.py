@@ -1,4 +1,5 @@
 """The installer's catalog, downloads, reuse of files already on the PC, and config.local.json."""
+import contextlib
 import hashlib
 import http.server
 import io
@@ -10,8 +11,8 @@ import unittest
 import urllib.request
 from pathlib import Path
 
-from comfyavatar import cli, install, video
-from comfyavatar.core import ROOT, SetError, load_config
+from comfyavatar import cli, install, stills, video
+from comfyavatar.core import ROOT, SetError, load_config, merge
 
 try:
     import yaml
@@ -108,6 +109,28 @@ class TestCatalog(unittest.TestCase):
         login = {fid for fid in pack["files"] if self.cat["files"][fid].get("login")}
         self.assertEqual(login, {"waist-slider"})
         self.assertTrue(self.cat["files"]["waist-slider"]["page"].startswith("https://civitai.com/models/"))
+
+    def test_the_moss_pack_brings_every_file_of_its_profile(self):
+        pack = install.pack_of(self.cat, "moss")
+        self.assertFalse(pack.get("default"))
+        self.assertEqual((pack["default_vram_gb"], pack["min_vram_gb"], pack["min_comfyui"]), (16, 16, "0.42.0"))
+        cfg = merge(load_config(ROOT / "config.json"), pack["config"])
+        model = stills.model_of(cfg)
+        self.assertEqual(model["profile"], "moody-moss")
+        self.assertEqual({self.cat["files"][fid]["name"] for fid in pack["files"]}, {model["unet"], model["clip"], model["vae"]})
+        self.assertEqual([fid for fid in pack["files"] if self.cat["files"][fid].get("login")], [pack["key"]])
+        self.assertTrue((ROOT / "workflows" / pack["workflow"]).is_file())
+        self.assertIn("int8", self.cat["files"][pack["key"]]["pick"])
+        self.assertIn("does not allow selling", pack["notes"])
+
+    def test_a_pack_names_its_own_files_and_a_plain_workflow(self):
+        for change in ({"key": "t"}, {"key": "nothing"}, {"workflow": "../x.json"}, {"workflow": "sub/x.json"}, {"workflow": "x.exe"}):
+            cat = tiny_catalog()
+            for f in cat["files"].values():
+                f["url"] = "https://example.org/f"
+            cat["packs"][0].update(change)
+            with self.assertRaises(SetError, msg=change):
+                install.check_catalog(cat)
 
     def test_bad_entries_are_refused(self):
         def cat_with(**change):
@@ -233,6 +256,41 @@ class TestPacks(unittest.TestCase):
         self.assertEqual(cfg["python"], "D:/ComfyUI/.venv/Scripts/python.exe")
         self.assertEqual(cfg["video"], {"seconds": 3, "profile": "wan22-5b"})
 
+    def test_the_settings_of_a_pack_that_is_gone_go_too(self):
+        path = Path(self.tmp.name) / "config.local.json"
+        path.write_text(json.dumps({"video": {"profile": "small", "seconds": 3}, "stills": {"profile": "moody-moss"}, "port": 8200}), encoding="utf-8")
+        stale = [{"stills": {"profile": "moody-moss"}}, {"video": {"profile": "big"}}]
+        cfg = install.write_local_config("D:/ComfyUI", path=path, stale=stale)
+        self.assertEqual(cfg, {"video": {"profile": "small", "seconds": 3}, "port": 8200, "comfy_dir": "D:/ComfyUI"})  # another value stays
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), cfg)
+
+    def test_status_says_where_each_file_is_and_who_else_needs_it(self):
+        self.put("a", b"aaa")
+        rows = install.places(self.cat, install.pack_of(self.cat, "one"), self.comfy, self.app)
+        self.assertEqual(rows, [(install.target(self.cat, "a", self.comfy, self.app), 3, ["three"])])  # b is not there
+        self.put("b", b"bb"), self.put("t", b"t")
+        rows = {Path(path).name: others for path, _, others in install.places(self.cat, install.pack_of(self.cat, "one"), self.comfy, self.app)}
+        self.assertEqual(rows, {"a.safetensors": ["three"], "b.safetensors": ["two"]})
+
+    def test_a_workflow_is_added_once_and_never_over_the_users_own(self):
+        source = Path(self.tmp.name) / "flows"
+        source.mkdir()
+        (source / "x.json").write_text("{}", encoding="utf-8")
+        self.cat["packs"][0]["workflow"] = "x.json"
+        dest = self.comfy / "user/default/workflows/ComfyAvatar-x.json"
+        self.assertEqual(install.add_workflows(self.cat, ["two"], self.comfy, source), [])
+        self.assertEqual(install.add_workflows(self.cat, ["one"], self.comfy, source), [dest])
+        dest.write_text('{"mine": 1}', encoding="utf-8")
+        self.assertEqual(install.add_workflows(self.cat, ["one"], self.comfy, source), [])
+        self.assertEqual(dest.read_text(encoding="utf-8"), '{"mine": 1}')
+
+    def test_the_version_of_a_comfyui_is_read_from_its_folder(self):
+        self.assertIsNone(install.comfy_version(self.comfy))
+        self.comfy.mkdir(parents=True)
+        (self.comfy / "comfyui_version.py").write_text('# made by a script\n__version__ = "0.9.12"\n', encoding="utf-8")
+        self.assertEqual(install.comfy_version(self.comfy), (0, 9, 12))
+        self.assertLess(install.comfy_version(self.comfy), install.version_key("0.42.0"))
+
 
 class TestDownload(unittest.TestCase):
     def setUp(self):
@@ -271,6 +329,14 @@ class TestDownload(unittest.TestCase):
             self.get(srv.url)
         self.assertEqual(srv.requests, [None, "bytes=400000-"])
         self.assertEqual(self.dest.read_bytes(), DATA)
+
+    def test_the_setup_window_hears_that_it_tries_again(self):
+        events = []
+        with Server() as srv:
+            srv.cut_at, srv.cuts_left = 400000, 1
+            install.download(srv.url, self.dest, len(DATA), SHA, install.EventProgress(lambda event, **data: events.append(event), "a", "download", len(DATA)), wait=0)
+        self.assertEqual(events[0], "waiting")
+        self.assertEqual(events[-1], "progress")
 
     def test_starts_again_when_the_server_ignores_range(self):
         self.part.parent.mkdir(parents=True)
@@ -428,6 +494,64 @@ class TestSignInFile(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertEqual(self.opened, ["https://civitai.com/models/1"])
         self.assertIn("skipped w.safetensors", text)
+
+    def test_the_wait_goes_on_while_a_download_is_arriving(self):
+        ticks = iter(range(0, 100000, 100))  # every look at the clock is 100 seconds later
+        part, steps = self.downloads / "w.safetensors.crdownload", []
+
+        def sleep(_):
+            steps.append(1)
+            if len(steps) < 12:
+                part.write_bytes(b"w" * len(steps))
+            elif len(steps) == 12:
+                part.unlink()
+                (self.downloads / "w.safetensors").write_bytes(self.WAIST)
+        n, _ = self.get(browser=True, wait=300, clock=lambda: next(ticks), skip=lambda: False, sleep=sleep)
+        self.assertEqual(n, 2)  # 1200 seconds in all, with a wait of 300
+
+    def test_another_file_that_arrives_is_named(self):
+        def user_downloads(page):
+            (self.downloads / "w-fp8.safetensors").write_bytes(b"12345")
+            (self.downloads / "other.safetensors").write_bytes(b"12345")
+        ticks = iter(range(0, 10000, 100))
+        n, text = self.get(browser=True, open_page=user_downloads, wait=300, clock=lambda: next(ticks), skip=lambda: False)
+        self.assertEqual(n, 1)
+        self.assertIn("other.safetensors arrived, but setup needs w.safetensors", text)
+
+    def test_sign_in_files_come_first_and_a_skipped_key_file_spares_the_rest_of_its_pack(self):
+        self.cat["packs"].append({"id": "new", "title": "New", "files": ["a", "w", "b"], "key": "w"})
+        events = []
+        out = io.StringIO()
+        n = install.get(self.cat, ["new", "two"], self.comfy, (), self.app, out, browser=True, downloads=self.downloads,
+                        report=lambda event, **data: events.append((event, data)), open_page=self.opened.append, sleep=lambda s: None, skip=lambda: True)
+        states = [(d["id"], d["state"]) for e, d in events if e == "file"]
+        self.assertEqual(states, [("w", "active"), ("w", "skipped"), ("a", "idle"), ("b", "active"), ("b", "done"), ("t", "active"), ("t", "done")])
+        self.assertEqual(n, 2)  # b serves pack "two" as well
+        self.assertEqual([f["id"] for f in events[0][1]["files"]], ["w", "a", "b", "t"])
+        asked = next(d for e, d in events if e == "signin")
+        self.assertEqual((asked["id"], asked["page"], asked["size"]), ("w", "https://civitai.com/models/1", 4))
+        self.assertEqual(self.opened, [])  # the setup window opens the page, not this tool
+        self.assertIn("a.safetensors would be of no use", out.getvalue())
+
+    def test_the_skip_file_counts_once(self):
+        path = self.root / "skip"
+        self.assertFalse(install.asked_to_skip(path))
+        path.write_text("")
+        self.assertTrue(install.asked_to_skip(path))
+        self.assertFalse(install.asked_to_skip(path))
+
+    def test_events_are_one_line_of_json_each(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            p = install.bar(io.StringIO(), install.print_event, "w", "[1/1] w", "download", 4)
+            p.last = 0  # the first figure is due
+            p(1)
+            p(2)  # too soon after it
+            p(4, final=True)
+        lines = out.getvalue().splitlines()
+        self.assertEqual(len(lines), 2)
+        data = [json.loads(line[len("::event "):]) for line in lines]
+        self.assertEqual([(d["event"], d["id"], d["phase"], d["done"], d["size"]) for d in data], [("progress", "w", "download", 1, 4), ("progress", "w", "download", 4, 4)])
 
     def test_the_wait_ends(self):
         ticks = iter(range(0, 10000, 100))

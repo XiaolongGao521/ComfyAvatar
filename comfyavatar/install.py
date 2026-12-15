@@ -13,7 +13,12 @@ only when its size and sha256 match the catalog.
 A file marked "login" (Civitai serves it only to a signed-in account) is never fetched here: no
 password or API key passes through this tool. With --browser its page opens in the user's browser,
 they sign in and click Download, and the file is taken from their Downloads folder once its size
-and sha256 match the catalog.
+and sha256 match the catalog. These files come first, while the user is at the PC.
+
+The setup window runs this with --events: progress then comes as lines of "::event " and JSON, which
+the window draws, instead of the console's rewritten line.
+
+Nothing here deletes a model: "status" says where each file is, for the user to delete.
 """
 import argparse
 import hashlib
@@ -35,12 +40,15 @@ LOCAL_CONFIG = ROOT / "config.local.json"
 USER_AGENT = "ComfyAvatar-installer/1.0"
 BLOCK = 1 << 20
 GB = 1024 ** 3
-LOGIN_WAIT = 600  # seconds the installer waits for a sign-in download to arrive
+LOGIN_WAIT = 600  # seconds the installer waits for a sign-in download to arrive, or to grow
+WINDOW_WAIT = 1800  # the same with the setup window, which asks for the download from its start on
+PARTIAL = (".crdownload", ".part", ".partial", ".download", ".opdownload")  # a browser's unfinished downloads
 # A file's name and folder may not reach outside ComfyUI's models folder (or this folder for "@").
 FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 FILE_DIR = re.compile(r"@?[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 LOGIN_PAGES = {"civitai": "https://civitai.com/"}
+WORKFLOWS = ROOT / "workflows"  # ComfyUI workflows a pack brings, to open in ComfyUI itself
 
 
 def check_catalog(cat):
@@ -68,6 +76,9 @@ def check_catalog(cat):
         for fid in pack["files"]:
             if fid not in cat["files"]:
                 raise SetError(f'pack "{pack["id"]}" names file "{fid}", which the catalog does not list')
+        need(pack.get("key") is None or pack["key"] in pack["files"], f'pack "{pack["id"]}": key must be one of its files')
+        need("workflow" not in pack or (FILE_NAME.fullmatch(str(pack["workflow"])) and str(pack["workflow"]).endswith(".json")),
+             f'pack "{pack["id"]}": workflow must be a plain .json file name')
     return cat
 
 
@@ -76,9 +87,9 @@ def load_catalog(path=CATALOG):
 
 
 def sources(cat=None):
-    """{file name: download address}, for `avatar.py check`."""
+    """{file name: where to get it}, for `avatar.py check`: the page of a file that needs a sign-in."""
     cat = cat or load_catalog()
-    return {f["name"]: f["url"] for f in cat["files"].values()}
+    return {f["name"]: f.get("page") or f["url"] for f in cat["files"].values()}
 
 
 def pack_of(cat, pack_id):
@@ -120,6 +131,16 @@ def status(cat, comfy_dir, app_dir=ROOT):
     return [(p, [fid for fid in p["files"] if not present(cat, fid, comfy_dir, app_dir)]) for p in cat["packs"]]
 
 
+def places(cat, pack, comfy_dir, app_dir=ROOT):
+    """[(path, size, [the other packs that use the file])] of the pack's files that are installed."""
+    out = []
+    for fid in pack["files"]:
+        if present(cat, fid, comfy_dir, app_dir):
+            others = [p["id"] for p in cat["packs"] if fid in p["files"] and p["id"] != pack["id"]]
+            out.append((target(cat, fid, comfy_dir, app_dir), cat["files"][fid]["size"], others))
+    return out
+
+
 def installed_packs(cat, comfy_dir, app_dir=ROOT):
     return [p["id"] for p, missing in status(cat, comfy_dir, app_dir) if not missing]
 
@@ -157,6 +178,43 @@ class Progress:
         line = f"  {pct:5.1f}%  {self.label}  {human(done)} of {human(self.total)}  {rate / 1024 ** 2:.0f} MB/s{left}"
         self.out.write("\r" + line.ljust(100) + ("\n" if final else ""))
         self.out.flush()
+
+    def waiting(self, problem):
+        self.out.write(f"\n  {problem}; trying again\n")
+        self.out.flush()
+
+
+def print_event(event, **data):
+    """One line for the setup window to read."""
+    print("::event " + json.dumps(dict(data, event=event)), flush=True)
+
+
+class EventProgress(Progress):
+    """The same figures as Progress, as events: for the file fid, whose bytes are downloaded or checked."""
+
+    def __init__(self, report, fid, phase, total, every=0.25):
+        super().__init__(fid, total, every=every)
+        self.report, self.phase = report, phase
+
+    def __call__(self, done, final=False):
+        now = time.time()
+        if self.first is None:
+            self.first = done
+        if not final and now - self.last < self.every:
+            return
+        self.last = now
+        self.report("progress", id=self.label, phase=self.phase, done=done, size=self.total,
+                    rate=round((done - self.first) / max(now - self.start, 1e-6)))
+
+    def waiting(self, problem):
+        self.report("waiting", id=self.label, text=problem)
+
+
+def bar(out, report, fid, label, phase, size):
+    """The progress of one file: on the console, or as events when the setup window listens."""
+    if report:
+        return EventProgress(report, fid, phase, size)
+    return Progress(label + {"download": "", "check": " (checking the file)"}[phase], size, out)
 
 
 def sha256_file(path, progress=None):
@@ -225,6 +283,8 @@ def download(url, dest, size, sha256, progress=None, tries=8, timeout=60, wait=5
         except (urllib.error.URLError, OSError) as e:
             problem = f"the connection failed ({getattr(e, 'reason', e)})"
         if have != size and attempt + 1 < tries:
+            if progress:
+                progress.waiting(problem)
             time.sleep(wait * (attempt + 1))
     if progress:
         progress(have, final=True)
@@ -300,7 +360,7 @@ def downloads_folder():
     return Path.home() / "Downloads"
 
 
-def take_download(f, dest, folder, out, label, refused=None):
+def take_download(f, dest, folder, out, label, refused=None, report=None, fid=""):
     """Link or copy a browser download of the file from folder (a browser may have named it "x (1)"),
     keeping it only if its sha256 matches. Returns the file taken, or None. refused collects the
     (path, size, mtime) of files already found wrong, so they are hashed once."""
@@ -318,12 +378,31 @@ def take_download(f, dest, folder, out, label, refused=None):
         key = (str(cand), st.st_size, st.st_mtime)
         if st.st_size != f["size"] or (refused is not None and key in refused):
             continue
-        if reuse(cand, dest, f["sha256"], Progress(label + " (checking the download)", f["size"], out)):
+        if reuse(cand, dest, f["sha256"], bar(out, report, fid, label, "check", f["size"])):
             return cand
         out.write(f"  {cand} is not the expected file (its checksum differs); it was left alone\n")
         if refused is not None:
             refused.add(key)
     return None
+
+
+def arriving(folder):
+    """How many bytes of unfinished browser downloads the folder holds: it grows while one is coming in."""
+    total = 0
+    try:
+        for p in Path(folder).iterdir():
+            if p.suffix.lower() in PARTIAL:
+                total += p.stat().st_size
+    except OSError:
+        pass
+    return total
+
+
+def model_files(folder):
+    try:
+        return {p.name for p in Path(folder).iterdir() if p.suffix == ".safetensors"}
+    except OSError:
+        return set()
 
 
 def enter_pressed():
@@ -338,65 +417,153 @@ def enter_pressed():
     return False
 
 
+def asked_to_skip(path):
+    """Whether the setup window's Skip button was pressed: it makes this file, which is taken away again."""
+    try:
+        Path(path).unlink()
+        return True
+    except OSError:
+        return False
+
+
 def get_login_file(f, dest, out, label, folder, browser=False, wait=LOGIN_WAIT,
-                   open_page=webbrowser.open, sleep=time.sleep, clock=time.monotonic, skip=enter_pressed):
+                   open_page=webbrowser.open, sleep=time.sleep, clock=time.monotonic, skip=enter_pressed,
+                   report=None, fid=""):
     """A file Civitai gives only to a signed-in account: take it from the Downloads folder, or (with
-    browser) open its page and wait there for the user's download. Returns True when it is installed."""
+    browser) open its page and wait there for the user's download, for as long as one is still coming
+    in. Returns True when it is installed."""
     refused = set()
-    if take_download(f, dest, folder, out, label, refused):
+    if take_download(f, dest, folder, out, label, refused, report, fid):
         out.write(f"  taken from {folder}\n")
         return True
-    out.write(f"  {f['name']} needs a free Civitai account, so setup cannot download it for you.\n")
+    out.write(f"  {f['name']} ({human(f['size'])}) needs a free Civitai account, so setup cannot download it for you.\n")
+    if f.get("pick"):
+        out.write(f"  {f['pick']}\n")
     if not browser:
         out.write(f"  Open {f['page']}, sign in, click Download, then run the installer again:\n"
                   f"  it takes the file from {folder}.\n")
         return False
     out.write(f"  Your browser opens its page now: sign in (or make a free account) and click Download.\n"
-              f"  Setup waits up to {wait // 60} minutes for it to arrive in {folder}. Press Enter to skip it.\n")
+              f"  Setup takes it from {folder}: it waits {wait // 60} minutes for the download to start, then until\n"
+              f"  it has arrived. {'' if report else 'Press Enter to skip it.'}\n")
     out.flush()
-    open_page(f["page"])
+    if report:
+        report("signin", id=fid, name=f["name"], page=f["page"], pick=f.get("pick", ""), folder=str(folder), size=f["size"])
+    seen, grown = model_files(folder), arriving(folder)
+    if not report:  # the setup window opens the page itself, unless its user already has
+        open_page(f["page"])
     end = clock() + wait
     while clock() < end:
         sleep(2)
-        if take_download(f, dest, folder, out, label, refused):
+        if take_download(f, dest, folder, out, label, refused, report, fid):
             out.write(f"  taken from {folder}\n")
             return True
         if skip():
             break
+        now = arriving(folder)
+        if report and now:
+            report("arriving", id=fid, done=now, size=f["size"])
+        if now > grown:
+            end = clock() + wait
+        grown = now
+        for name in sorted(model_files(folder) - seen):
+            seen.add(name)
+            if not name.startswith(Path(f["name"]).stem):
+                out.write(f"  {name} arrived, but setup needs {f['name']}: download that one too.\n")
+                out.flush()
+                if report:
+                    report("wrong", id=fid, name=name, wants=f["name"])
     out.write(f"  skipped {f['name']}: run the installer again once it is in {folder}.\n")
     return False
 
 
-def get(cat, pack_ids, comfy_dir, reuse_dirs=(), app_dir=ROOT, out=None, browser=False, downloads=None, **login):
+def get(cat, pack_ids, comfy_dir, reuse_dirs=(), app_dir=ROOT, out=None, browser=False, downloads=None, report=None, **login):
     """Install the packs' missing files. Returns the number of files installed. A sign-in file that
-    does not arrive is reported and left out; it does not stop the other files."""
+    does not arrive is reported and left out. It does not stop the other files, except those that serve
+    only a pack whose "key" file it is: they would be gigabytes of no use."""
     out = out or sys.stdout
     todo, total = to_fetch(cat, pack_ids, comfy_dir, app_dir)
+    version = comfy_version(comfy_dir)
+    for pack in cat["packs"]:
+        wants = pack.get("min_comfyui")
+        if pack["id"] in pack_ids and wants and version and version < version_key(wants):
+            out.write(f"note: {pack['title']} needs ComfyUI {wants} or later, and this one is {'.'.join(map(str, version))}: update ComfyUI first.\n")
     if not todo:
         out.write("All model files of these packs are installed.\n")
         return 0
     out.write(f"{len(todo)} model files to get, {human(total)}.\n")
-    left_out = []
+    todo.sort(key=lambda fid: not cat["files"][fid].get("login"))  # these need the user: ask at once
+    tell = report or (lambda event, **data: None)
+    tell("files", files=[{"id": fid, "name": cat["files"][fid]["name"], "size": cat["files"][fid]["size"]} for fid in todo])
+    left_out, idle = [], []
     for n, fid in enumerate(todo, start=1):
         f = cat["files"][fid]
+        users = [pack_of(cat, p) for p in pack_ids if fid in pack_of(cat, p)["files"]]
+        if all(p.get("key") in left_out for p in users):
+            idle.append(fid)
+            tell("file", id=fid, state="idle")
+            continue
+        tell("file", id=fid, state="active")
         dest = target(cat, fid, comfy_dir, app_dir)
         label = f"[{n}/{len(todo)}] {f['name']}"
         found = find_copy(f["name"], f["size"], reuse_dirs) if reuse_dirs else None
         if found and Path(found).resolve() != dest.resolve():
-            how = reuse(found, dest, f["sha256"], Progress(label + " (checking the copy on this PC)", f["size"], out))
+            how = reuse(found, dest, f["sha256"], bar(out, report, fid, label, "check", f["size"]))
             if how:
                 out.write(f"  {how} from {found}\n")
+                tell("file", id=fid, state="reused")
                 continue
             out.write(f"  the copy at {found} is not the right file; downloading instead\n")
         if f.get("login"):
             out.write(f"{label}\n")
-            if not get_login_file(f, dest, out, label, downloads or downloads_folder(), browser, **login):
-                left_out.append(f["name"])
+            got = get_login_file(f, dest, out, label, downloads or downloads_folder(), browser, report=report, fid=fid, **login)
+            if not got:
+                left_out.append(fid)
+            tell("file", id=fid, state="done" if got else "skipped")
             continue
-        download(f["url"], dest, f["size"], f["sha256"], Progress(label, f["size"], out))
-    if left_out:
-        out.write(f"Not installed yet: {', '.join(left_out)}. Everything else is; the pictures are made without it.\n")
-    return len(todo) - len(left_out)
+        if report:
+            out.write(f"{label}\n")
+        download(f["url"], dest, f["size"], f["sha256"], bar(out, report, fid, label, "download", f["size"]))
+        tell("file", id=fid, state="done")
+    for fid in left_out:
+        f = cat["files"][fid]
+        held = [cat["files"][i]["name"] for i in idle if any(fid == p.get("key") and i in p["files"] for p in cat["packs"])]
+        out.write(f"Not installed yet: {f['name']}. " + (
+            f"Without it {', '.join(held)} would be of no use and was not downloaded either. " if held else "") + (
+            "The pictures are made without it.\n" if f["dir"] == "models/loras" else
+            "Run the installer again once you have downloaded it in the browser.\n"))
+    return len(todo) - len(left_out) - len(idle)
+
+
+def version_key(text):
+    """(0, 46, 0) for "0.46.0"."""
+    return tuple(int(n) for n in re.findall(r"\d+", text)[:3])
+
+
+def comfy_version(comfy_dir):
+    """The version a ComfyUI folder says it is, as numbers, or None."""
+    try:
+        text = (Path(comfy_dir) / "comfyui_version.py").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    found = re.search(r'__version__\s*=\s*"(\d+(?:\.\d+)*)', text)
+    return version_key(found.group(1)) if found else None
+
+
+def add_workflows(cat, pack_ids, comfy_dir, source=WORKFLOWS):
+    """Put the installed packs' ComfyUI workflows where ComfyUI lists them (Workflows in its side bar).
+    A workflow that is already there stays as it is: the user may have changed it. Returns the new paths."""
+    out = []
+    for pack in cat["packs"]:
+        name = pack.get("workflow")
+        if not name or pack["id"] not in pack_ids or not (Path(source) / name).is_file():
+            continue
+        dest = Path(comfy_dir) / "user" / "default" / "workflows" / f"ComfyAvatar-{name}"
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(Path(source) / name, dest)
+            out.append(dest)
+    return out
 
 
 # ---- config.local.json -------------------------------------------------------------------------
@@ -410,10 +577,27 @@ def pack_config(cat, pack_ids):
     return cfg
 
 
-def write_local_config(comfy_dir, python=None, extra=None, path=LOCAL_CONFIG):
-    """Lay this machine's ComfyUI, its Python and the pack settings over config.local.json's own keys."""
+def without(cfg, stale):
+    """cfg without the settings that stale holds with the same value."""
+    out = {}
+    for key, value in cfg.items():
+        if key in stale and isinstance(value, dict) and isinstance(stale[key], dict):
+            value = without(value, stale[key])
+            if not value:
+                continue
+        elif key in stale and value == stale[key]:
+            continue
+        out[key] = value
+    return out
+
+
+def write_local_config(comfy_dir, python=None, extra=None, path=LOCAL_CONFIG, stale=()):
+    """Lay this machine's ComfyUI, its Python and the pack settings over config.local.json's own keys.
+    stale lists the settings of packs that are not installed (any more): those go."""
     path = Path(path)
     cfg = load_json(path) if path.exists() else {}
+    for settings in stale:
+        cfg = without(cfg, settings)
     cfg["comfy_dir"] = Path(comfy_dir).as_posix()
     if python:
         cfg["python"] = Path(python).as_posix()
@@ -443,7 +627,7 @@ def comfy_dir_of(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m comfyavatar.install", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("status", help="which packs are installed")
+    p = sub.add_parser("status", help="which packs are installed, and where their files are")
     p.add_argument("--comfy-dir")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("get", help="download the packs' missing files")
@@ -452,6 +636,8 @@ def main(argv=None):
     p.add_argument("--reuse", action="append", default=[], help="a folder with model files already on this PC")
     p.add_argument("--browser", action="store_true",
                    help="open the page of a file that needs a Civitai sign-in, and wait for it in the Downloads folder")
+    p.add_argument("--events", action="store_true", help="print progress as lines the setup window reads")
+    p.add_argument("--skip-file", help="stop waiting for a sign-in file once this file exists (it is then deleted)")
     p = sub.add_parser("config", help="write config.local.json for this ComfyUI and the installed packs")
     p.add_argument("--comfy-dir", required=True)
     p.add_argument("--python")
@@ -474,13 +660,27 @@ def main(argv=None):
             for p, missing in ([] if args.json else rows):
                 size = sum(cat["files"][fid]["size"] for fid in missing)
                 print(f"{p['id']:12} {'installed' if not missing else 'not installed, ' + human(size) + ' to download'}  ({p['title']})")
+                for path, size, others in places(cat, p, comfy):
+                    print(f"    {path}  ({human(size)}{', also used by ' + ', '.join(others) if others else ''})")
+            if not args.json:
+                print("To uninstall a pack, delete its files (not one another pack you keep also uses), then run the installer again.")
         elif args.cmd == "get":
-            get(cat, args.packs, comfy_dir_of(args), [Path(d) for d in args.reuse], browser=args.browser)
+            login = {"skip": lambda: asked_to_skip(args.skip_file)} if args.skip_file else {}
+            if args.events:
+                login["wait"] = WINDOW_WAIT
+            get(cat, args.packs, comfy_dir_of(args), [Path(d) for d in args.reuse], browser=args.browser,
+                report=print_event if args.events else None, **login)
         elif args.cmd == "config":
             packs = installed_packs(cat, args.comfy_dir)
-            cfg = write_local_config(args.comfy_dir, args.python, pack_config(cat, packs))
-            print(f"wrote {LOCAL_CONFIG.name}: ComfyUI {cfg['comfy_dir']}" + (f", video profile {cfg['video']['profile']}" if cfg.get("video") else ""))
+            stale = [p["config"] for p in cat["packs"] if p.get("config") and p["id"] not in packs]
+            cfg = write_local_config(args.comfy_dir, args.python, pack_config(cat, packs), stale=stale)
+            used = [f"{what} profile {cfg[what]['profile']}" for what in ("stills", "video") if (cfg.get(what) or {}).get("profile")]
+            print(", ".join([f"wrote {LOCAL_CONFIG.name}: ComfyUI {cfg['comfy_dir']}"] + used))
+            for path in add_workflows(cat, packs, args.comfy_dir):
+                print(f"added the ComfyUI workflow {path}")
     except SetError as e:
+        if getattr(args, "events", False):
+            print_event("problem", text=str(e))
         print("stopped:", e, file=sys.stderr)
         return 1
     return 0

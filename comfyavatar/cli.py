@@ -29,7 +29,7 @@ LOADERS = {
     "lora": ("LoraLoaderModelOnly", "lora_name", "loras"),
 }
 NODES = {
-    "stills": ["UNETLoader", "CLIPLoader", "VAELoader", "ModelSamplingAuraFlow", "EmptySD3LatentImage", "KSampler", "SaveImage"],
+    "stills": ["UNETLoader", "CLIPLoader", "VAELoader", "ModelSamplingAuraFlow", "ConditioningAverage", "KSampler", "SaveImage"],
     "video": ["WanImageToVideo", "Wan22ImageToVideoLatent", "KSamplerAdvanced", "ModelSamplingSD3", "CreateVideo", "SaveVideo", "LoadImage"],
     "train": ["LoadImageTextDataSetFromFolder", "MakeTrainingDataset", "TrainLoraNode", "SaveLoRA", "LossGraphNode"],
 }
@@ -47,7 +47,14 @@ def set_and_rows(args, cfg):
 
 def prepare(args):
     cfg = load_config(args.config)
+    if getattr(args, "profile", None):
+        cfg["stills"] = dict(cfg.get("stills") or {}, profile=args.profile)
+    model = stills.model_of(cfg)
     spec = load_set(args.set_file)
+    validate_persona(spec["persona_data"])
+    spec["persona_data"], other = stills.for_base(spec["persona_data"], model["base"])
+    if other:
+        print(f"note: {', '.join(other)}: made for another model than {model['profile']}, so the pictures are made without", flush=True)
     if args.count:
         spec["count"] = args.count
     jobs, warnings = stills.plan_jobs(spec, load_library(), allow_repeats=args.allow_repeats)
@@ -68,6 +75,11 @@ def cmd_run(args):
     set_dir = set_dir_of(cfg, spec)
     set_dir.mkdir(parents=True, exist_ok=True)
     todo = stills.pending_jobs(set_dir, jobs)
+    profile = stills.model_of(cfg)["profile"]
+    before = stills.made_with(set_dir)
+    if len(todo) < len(jobs) and before not in (None, profile):
+        raise SetError(f"{set_dir} holds pictures made with {before}, and this run would use {profile}: one set is made with one model. "
+                       f"Move or delete that folder to make the set again, or add --profile {before} to go on with it")
     print(f"set \"{spec['name']}\": {len(jobs)} pictures, {len(jobs) - len(todo)} already there, {len(todo)} to make -> {set_dir}", flush=True)
     times = {}
     t0 = time.time()
@@ -215,9 +227,12 @@ def cmd_train(args):
 # ---- check -------------------------------------------------------------------------------------
 
 def stage_files(cfg):
-    """{stage: [(loader kind, file name)]} for the stills, every video profile and the trainer."""
-    m = cfg["model"]
-    out = {"stills": [("unet", m["unet"]), ("clip", m["clip"]), ("vae", m["vae"])]}
+    """{stage: [(loader kind, file name)]} for every stills profile, every video profile and the trainer."""
+    out = {}
+    for name in stills.model_names(cfg):
+        m = stills.model_of(cfg, name)
+        out[f"stills {name}"] = [(kind, m[kind]) for kind in ("unet", "clip", "vae")]
+    m = cfg["model"]  # the trainer trains Z-Image, whatever the stills are made with
     for name in (cfg.get("video") or {}).get("profiles") or {}:
         p = video.profile_of(cfg, name)
         files = [("clip", p["clip"]), ("vae", p["vae"])]
@@ -235,13 +250,27 @@ def missing_files(files, have):
     return [(kind, name) for kind, name in files if name not in (have.get(kind) or [])]
 
 
+def update_needed(cfg, stage, nodes, clip_types):
+    """What this ComfyUI is too old for, as lines: the nodes of a stage, and a stills model's text encoder type."""
+    kind, _, name = stage.partition(" ")
+    wanted = list(NODES[kind])
+    out = []
+    if kind == "stills":
+        m = stills.model_of(cfg, name)
+        wanted.append(m["latent"])
+        if clip_types and m["clip_type"] not in clip_types:
+            out.append(f"no text encoder type {m['clip_type']}")
+    return [f"no node {n}" for n in wanted if n not in nodes] + out
+
+
 def cmd_check(args):
     cfg = load_config(args.config)
-    default_profile = (cfg.get("video") or {}).get("profile")
+    defaults = {f"stills {stills.model_of(cfg)['profile']}", f"video {(cfg.get('video') or {}).get('profile')}"}
     with Server(cfg, args.url, keep=args.keep_server) as server:
         stats = call(server.url, "/system_stats")
         have = {kind: installed(server.url, node, field) for kind, (node, field, _) in LOADERS.items()}
         nodes = set(call(server.url, "/object_info", timeout=180))
+        clip_types = installed(server.url, "CLIPLoader", "type")
     system = stats.get("system", {})
     gb = 1024 ** 3
     print(f"ComfyUI {system.get('comfyui_version', '?')} at {server.url}, memory {system.get('ram_total', 0) / gb:.1f} GB")
@@ -249,17 +278,17 @@ def cmd_check(args):
         print(f"  {dev.get('name')}: {dev.get('vram_total', 0) / gb:.1f} GB")
     ok = True
     for stage, files in stage_files(cfg).items():
-        label = stage + (" (default)" if stage == f"video {default_profile}" else "")
+        label = stage + (" (default)" if stage in defaults else "")
         gone = missing_files(files, have)
-        lacking = [n for n in NODES[stage.split()[0]] if n not in nodes]
+        lacking = update_needed(cfg, stage, nodes, clip_types)
         if not gone and not lacking:
             print(f"{label}: ready")
             continue
-        if stage in ("stills", f"video {default_profile}", "train"):
+        if stage in defaults or stage == "train":
             ok = False
         print(f"{label}: not ready")
-        for node in lacking:
-            print(f"  this ComfyUI has no node {node}: update ComfyUI")
+        for what in lacking:
+            print(f"  this ComfyUI has {what}: update ComfyUI")
         for kind, name in gone:
             print(f"  missing models/{LOADERS[kind][2]}/{name}")
             if name in SOURCES:
@@ -293,6 +322,8 @@ def main(argv=None):
         p.add_argument("set_file")
         p.add_argument("--count", type=int, help="override the set's picture count")
         p.add_argument("--allow-repeats", action="store_true", help="reuse poses when the count exceeds the distinct poses")
+        if name != "sheet":
+            p.add_argument("--profile", help="the model to use: a stills profile of the config (default: config stills.profile)")
         if name == "run":
             p.add_argument("--chunk", type=int, help="pictures per submission (default: config chunk)")
             p.add_argument("--no-sheet", action="store_true", help="skip the contact sheets")

@@ -329,6 +329,100 @@ class GraphAndResume(unittest.TestCase):
                 stills.read_manifest(d)
 
 
+class Profiles(unittest.TestCase):
+    """The stills can be made with more than one model: Z-Image, or a profile under "stills.profiles"."""
+
+    MOSS = dict(CFG, stills=dict(CFG["stills"], profile="moody-moss"))
+
+    def test_the_default_is_z_image_and_the_config_picks_another(self):
+        self.assertEqual(stills.model_of(CFG)["profile"], "z-image")
+        self.assertEqual(stills.model_of(CFG)["unet"], CFG["model"]["unet"])
+        m = stills.model_of(self.MOSS)
+        self.assertEqual((m["profile"], m["base"], m["latent"], m["clip_type"]), ("moody-moss", "moss-image", "EmptyFlux2LatentImage", "moss_image"))
+        self.assertEqual(stills.model_of(self.MOSS, "z-image")["unet"], CFG["model"]["unet"])
+
+    def test_a_profile_that_is_unknown_or_incomplete_is_refused(self):
+        with self.assertRaisesRegex(core.SetError, "not in the config"):
+            stills.model_of(CFG, "nothing")
+        whole = CFG["stills"]["profiles"]["moody-moss"]
+        for broken, why in (({k: v for k, v in whole.items() if k != "vae"}, "lacks: vae"), (dict(whole, base="sdxl"), '"base"')):
+            cfg = dict(CFG, stills={"profile": "x", "profiles": {"x": broken}})
+            with self.assertRaisesRegex(core.SetError, why):
+                stills.model_of(cfg)
+
+    def test_above_cfg_1_the_negative_is_its_own_text_and_still_waits_for_every_prompt(self):
+        for count in (1, 3):
+            jobs, _ = stills.plan_jobs(spec(count=count, persona=stills.for_base(PERSONA, "moss-image")[0]), LIBRARY)
+            g = stills.build_graph(jobs, self.MOSS, "sets/t")
+            self.assertTrue(links_resolve(g))
+            self.assertEqual(g["latent"]["class_type"], "EmptyFlux2LatentImage")
+            self.assertEqual(g["clip"]["inputs"]["type"], "moss_image")
+            waits, node = set(), "neg"
+            while node != "negtext":  # back along the negative: one prompt per step, then the negative text
+                step = g[node]
+                self.assertEqual((step["class_type"], step["inputs"]["conditioning_to_strength"]), ("ConditioningAverage", 1.0))
+                waits.add(step["inputs"]["conditioning_from"][0])
+                node = step["inputs"]["conditioning_to"][0]
+            self.assertEqual(waits, {f"enc{n}" for n in range(count)})
+            self.assertEqual(g["negtext"]["inputs"]["text"], stills.model_of(self.MOSS)["negative"])
+            self.assertEqual({g[f"ks{n}"]["inputs"]["negative"][0] for n in range(count)}, {"neg"})
+            self.assertEqual((g["ks0"]["inputs"]["steps"], g["ks0"]["inputs"]["cfg"]), (25, 3))
+
+    def test_a_lora_stays_with_the_model_family_it_was_trained_on(self):
+        persona = dict(PERSONA, lora={"file": "face.safetensors", "strength": 1.0}, trigger="lnxia", body_loras=[
+            {"file": "waist.safetensors", "strength": 1.0}, {"file": "moss-hips.safetensors", "strength": 1.0, "base": "moss-image"}])
+        same, gone = stills.for_base(persona, "z-image")
+        self.assertEqual((same["lora"]["file"], gone), ("face.safetensors", ["moss-hips.safetensors"]))
+        other, gone = stills.for_base(persona, "moss-image")
+        self.assertNotIn("lora", other)
+        self.assertEqual([b["file"] for b in other["body_loras"]], ["moss-hips.safetensors"])
+        self.assertEqual(gone, ["face.safetensors", "waist.safetensors"])
+        self.assertIn("lora", persona)  # the caller's own stays whole
+        with self.assertRaisesRegex(core.SetError, '"base"'):
+            core.validate_persona(dict(persona, lora={"file": "face.safetensors", "strength": 1.0, "base": "sdxl"}))
+
+    def test_a_set_folder_says_which_model_made_it(self):
+        jobs, _ = stills.plan_jobs(spec(count=1), LIBRARY)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(stills.made_with(d))
+            stills.write_manifest(d, dict(spec(), persona="personas/example.json"), self.MOSS, jobs, {})
+            self.assertEqual(stills.made_with(d), "moody-moss")
+            (Path(d) / "manifest.json").write_text(json.dumps({"model": CFG["model"]}), encoding="utf-8")
+            self.assertEqual(stills.made_with(d), "z-image")  # from before there were profiles
+
+    def test_one_set_is_not_made_with_two_models(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = dict(CFG, output_dir=d)
+            folder = Path(d) / "sets" / "knit-living-room"
+            folder.mkdir(parents=True)
+            jobs, _ = stills.plan_jobs(spec(count=1), LIBRARY)
+            stills.write_manifest(folder, dict(spec(), persona="personas/example.json"), cfg, jobs, {})
+            with mock.patch.object(cli, "load_config", return_value=cfg), \
+                    mock.patch.object(stills, "pending_jobs", side_effect=lambda where, jobs: jobs[1:]), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                code = cli.main(["run", str(ROOT / "sets" / "knit-living-room.json"), "--count", "2", "--profile", "moody-moss"])
+            self.assertEqual(code, 1)
+            self.assertIn("one set is made with one model", err.getvalue())
+
+    def test_an_old_comfyui_is_told_what_it_lacks(self):
+        nodes = set(cli.NODES["stills"]) | {"EmptySD3LatentImage"}
+        self.assertEqual(cli.update_needed(CFG, "stills z-image", nodes, ["lumina2"]), [])
+        self.assertEqual(cli.update_needed(CFG, "stills moody-moss", nodes, ["lumina2"]),
+                         ["no node EmptyFlux2LatentImage", "no text encoder type moss_image"])
+
+    def test_the_comfyui_workflow_matches_the_profile(self):
+        flow = json.loads((ROOT / "workflows" / "moody-moss-mix.json").read_text(encoding="utf-8"))
+        m = CFG["stills"]["profiles"]["moody-moss"]
+        values = {n["type"]: n.get("widgets_values") for n in flow["nodes"]}
+        self.assertEqual(values["UNETLoader"][0], m["unet"])
+        self.assertEqual(values["CLIPLoader"][:2], [m["clip"], m["clip_type"]])
+        self.assertEqual(values["VAELoader"][0], m["vae"])
+        self.assertEqual(values["ModelSamplingAuraFlow"][0], m["shift"])
+        self.assertIn(m["latent"], values)
+        for wanted in (m["steps"], m["cfg"], m["sampler"], m["scheduler"]):
+            self.assertIn(wanted, values["KSampler"])
+
+
 class Jobs(unittest.TestCase):
     """Waiting on a ComfyUI job, with the server's answers faked."""
 
@@ -456,7 +550,7 @@ class ConfigAndShippedFiles(unittest.TestCase):
 
     def test_check_knows_the_files_of_every_stage(self):
         files = cli.stage_files(CFG)
-        self.assertEqual(set(files), {"stills", "video wan22-14b-fast", "video wan22-14b", "video wan22-5b", "train"})
+        self.assertEqual(set(files), {"stills z-image", "stills moody-moss", "video wan22-14b-fast", "video wan22-14b", "video wan22-5b", "train"})
         self.assertEqual(len(files["video wan22-14b-fast"]), 6)
         self.assertEqual(len(files["video wan22-14b"]), 4)
         for stage, pairs in files.items():
@@ -465,7 +559,7 @@ class ConfigAndShippedFiles(unittest.TestCase):
                 self.assertIn(kind, cli.LOADERS)
                 self.assertIn(name, cli.SOURCES, name)
         have = {"unet": [CFG["model"]["unet"]], "clip": [CFG["model"]["clip"]], "vae": [], "lora": None}
-        self.assertEqual(cli.missing_files(files["stills"], have), [("vae", CFG["model"]["vae"])])
+        self.assertEqual(cli.missing_files(files["stills z-image"], have), [("vae", CFG["model"]["vae"])])
 
 
 if __name__ == "__main__":

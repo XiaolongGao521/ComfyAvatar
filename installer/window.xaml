@@ -1,0 +1,794 @@
+<!-- The setup window. window.ps1 loads it, fills in the colours (light, dark, high contrast) and does the work. -->
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ComfyAvatar setup" Width="1000" Height="700" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+  <Window.TaskbarItemInfo>
+    <TaskbarItemInfo/>
+  </Window.TaskbarItemInfo>
+
+  <Window.Resources>
+    <!-- Text -->
+    <Style x:Key="Heading" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="AutomationProperties.HeadingLevel" Value="Level1"/>
+    </Style>
+    <Style x:Key="Section" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,28,0,8"/>
+      <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+    </Style>
+    <Style x:Key="Strong" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Second" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="LineHeight" Value="18"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Icon" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+
+    <!-- Keyboard focus: one ring for every control -->
+    <Style x:Key="FocusRing">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Border Margin="-3" CornerRadius="7" BorderThickness="2" BorderBrush="{DynamicResource Focus}"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Buttons -->
+    <Style x:Key="ButtonBase" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="14,0"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Background" Value="{DynamicResource Control}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Stroke}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ControlHover}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ControlPressed}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Button" BasedOn="{StaticResource ButtonBase}"/>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="MinWidth" Value="104"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" CornerRadius="4" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource AccentHover}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource AccentPressed}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ControlPressed}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Link" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent" Padding="0,2">
+              <TextBlock x:Name="Words" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Words" Property="TextDecorations" Value="Underline"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Check boxes and radio buttons. Their text is part of the button, so a click on it counts. -->
+    <Style TargetType="CheckBox">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border x:Name="Box" Width="20" Height="20" CornerRadius="4" BorderThickness="1" VerticalAlignment="Top"
+                      Background="{DynamicResource Control}" BorderBrush="{DynamicResource StrokeStrong}">
+                <TextBlock x:Name="Tick" Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="12" Visibility="Hidden"
+                           Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Top"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlHover}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsChecked" Value="True"/>
+                  <Condition Property="IsMouseOver" Value="True"/>
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentHover}"/>
+              </MultiTrigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlPressed}"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Stroke}"/>
+                <Setter TargetName="Tick" Property="Foreground" Value="{DynamicResource Text2}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border x:Name="Ring" Width="20" Height="20" CornerRadius="10" BorderThickness="1" VerticalAlignment="Top"
+                      Background="{DynamicResource Control}" BorderBrush="{DynamicResource StrokeStrong}">
+                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource OnAccent}" Visibility="Hidden"/>
+              </Border>
+              <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Top"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Ring" Property="Background" Value="{DynamicResource ControlHover}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Ring" Property="Background" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- The entries of the left side -->
+    <Style x:Key="Nav" TargetType="RadioButton">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
+      <Setter Property="GroupName" Value="nav"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Face" CornerRadius="5" Background="Transparent" Padding="11,0">
+              <DockPanel VerticalAlignment="Center">
+                <TextBlock x:Name="Glyph" Text="{TemplateBinding Tag}" Style="{StaticResource Icon}" FontSize="16" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Text2}" Margin="0,0,12,0"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource RailHover}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource RailSelected}"/>
+                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Accent}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Text3}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+      <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="Background" Value="{DynamicResource Control}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrong}"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Face" CornerRadius="4" BorderThickness="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+              <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Face" Property="BorderThickness" Value="2"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Stroke}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Progress: a thin line that fills, or slides while there is no figure (and Windows animations are on) -->
+    <Style TargetType="ProgressBar">
+      <Setter Property="Height" Value="4"/>
+      <Setter Property="Maximum" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="Background" Value="{DynamicResource Track}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid ClipToBounds="True">
+              <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}"/>
+              <Border x:Name="PART_Indicator" CornerRadius="2" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left"/>
+              <Border x:Name="Slide" CornerRadius="2" Width="140" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" Visibility="Collapsed">
+                <Border.RenderTransform><TranslateTransform X="0"/></Border.RenderTransform>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsIndeterminate" Value="True">
+                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="Slide" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding IsIndeterminate, RelativeSource={RelativeSource Self}}" Value="True"/>
+                  <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                  <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                  <BeginStoryboard x:Name="Sliding">
+                    <Storyboard RepeatBehavior="Forever">
+                      <DoubleAnimation Storyboard.TargetName="Slide" Storyboard.TargetProperty="RenderTransform.X" From="-140" To="900" Duration="0:0:2"/>
+                    </Storyboard>
+                  </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions><StopStoryboard BeginStoryboardName="Sliding"/></MultiDataTrigger.ExitActions>
+              </MultiDataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- The turning arc of the step at work -->
+    <Style x:Key="Spinner" TargetType="ContentControl">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ContentControl">
+            <Grid RenderTransformOrigin="0.5,0.5">
+              <Grid.RenderTransform><RotateTransform x:Name="Turn"/></Grid.RenderTransform>
+              <Ellipse Stroke="{DynamicResource Track}" StrokeThickness="2"/>
+              <Path Data="M8,1 A7,7 0 0 1 15,8" Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                  <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                  <BeginStoryboard x:Name="Turning">
+                    <Storyboard RepeatBehavior="Forever">
+                      <DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1"/>
+                    </Storyboard>
+                  </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions><StopStoryboard BeginStoryboardName="Turning"/></MultiDataTrigger.ExitActions>
+              </MultiDataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Stroke}"/>
+      <Setter Property="MaxWidth" Value="460"/>
+    </Style>
+
+    <Style x:Key="ScrollPart" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ScrollThumb" TargetType="Thumb">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border Background="Transparent">
+              <Border x:Name="Bar" CornerRadius="3" Margin="3" Background="{DynamicResource Thumb}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource Text2}"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource Text2}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Width" Value="12"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+              <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollPart}"/></Track.DecreaseRepeatButton>
+              <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}" MinHeight="36"/></Track.Thumb>
+              <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollPart}"/></Track.IncreaseRepeatButton>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Width" Value="Auto"/>
+          <Setter Property="Height" Value="12"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Track x:Name="PART_Track">
+                  <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource ScrollPart}"/></Track.DecreaseRepeatButton>
+                  <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}" MinWidth="36"/></Track.Thumb>
+                  <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource ScrollPart}"/></Track.IncreaseRepeatButton>
+                </Track>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- A page: its scroll bar lies over the right margin, so the width is the same with and without it -->
+    <Style x:Key="Page" TargetType="ScrollViewer">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollViewer">
+            <Grid>
+              <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+              <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Margin="0,4,2,4" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}"
+                         ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+                         Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- A list: one outline, rows parted by a line -->
+    <Style x:Key="List" TargetType="Border">
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Stroke}"/>
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+    </Style>
+    <Style x:Key="Row" TargetType="Border">
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Stroke}"/>
+      <Setter Property="Padding" Value="16,13"/>
+    </Style>
+
+    <!-- The rows window.ps1 makes -->
+    <DataTemplate x:Key="PackRow">
+      <Border Style="{StaticResource Row}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto" MinWidth="84"/>
+          </Grid.ColumnDefinitions>
+          <CheckBox x:Name="Check">
+            <StackPanel Margin="0,0,20,0">
+              <TextBlock x:Name="Name" Style="{StaticResource Strong}"/>
+              <TextBlock x:Name="About" Style="{StaticResource Second}" Margin="0,2,0,0"/>
+              <TextBlock x:Name="Notes" Style="{StaticResource Second}" Margin="0,6,0,0" Visibility="Collapsed"/>
+              <DockPanel x:Name="State" Margin="0,6,0,0" Visibility="Collapsed">
+                <TextBlock x:Name="StateIcon" Style="{StaticResource Icon}" Margin="0,2,7,0"/>
+                <TextBlock x:Name="StateText" Style="{StaticResource Second}"/>
+              </DockPanel>
+            </StackPanel>
+          </CheckBox>
+          <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+            <TextBlock x:Name="Size" HorizontalAlignment="Right"/>
+            <TextBlock x:Name="SizeNote" Style="{StaticResource Second}" HorizontalAlignment="Right" Visibility="Collapsed"/>
+            <Button x:Name="Files" Content="Show files" Style="{StaticResource Link}" HorizontalAlignment="Right" Visibility="Collapsed"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="StepRow">
+      <Border Style="{StaticResource Row}" Padding="16,11">
+        <StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="28"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ContentControl x:Name="Spin" Style="{StaticResource Spinner}" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+            <TextBlock x:Name="Mark" Style="{StaticResource Icon}" FontSize="16" VerticalAlignment="Center"/>
+            <TextBlock x:Name="Name" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Detail" Grid.Column="2" Style="{StaticResource Second}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </Grid>
+          <StackPanel x:Name="Under" Margin="28,0,0,0"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="FileRow">
+      <StackPanel Margin="0,8,0,0">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="22"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="Mark" Style="{StaticResource Icon}" FontSize="12" Margin="0,3,0,0"/>
+          <TextBlock x:Name="Name" Grid.Column="1" Style="{StaticResource Second}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="Detail" Grid.Column="2" Style="{StaticResource Second}" Margin="16,0,0,0"/>
+        </Grid>
+        <ProgressBar x:Name="Bar" Margin="22,6,0,2" Height="3" Visibility="Collapsed"/>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SignInRow">
+      <Border BorderBrush="{DynamicResource Stroke}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,16,0">
+            <TextBlock x:Name="Name" Style="{StaticResource Strong}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="Pick" Style="{StaticResource Second}" Margin="0,2,0,0"/>
+            <DockPanel Margin="0,4,0,0">
+              <TextBlock x:Name="StateIcon" Style="{StaticResource Icon}" Margin="0,2,7,0"/>
+              <TextBlock x:Name="StateText" Style="{StaticResource Second}" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <ProgressBar x:Name="Bar" Height="3" Margin="0,6,0,0" Visibility="Collapsed"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+            <Button x:Name="Open" Content="Open the page"/>
+            <Button x:Name="Skip" Content="Skip" Margin="8,0,0,0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SummaryRow">
+      <Border Style="{StaticResource Row}" Padding="16,11">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="28"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="Mark" Style="{StaticResource Icon}" FontSize="16" Margin="0,2,0,0"/>
+          <StackPanel Grid.Column="1">
+            <TextBlock x:Name="Name" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Detail" Style="{StaticResource Second}" Margin="0,2,0,0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="FolderRow">
+      <DockPanel Margin="30,6,0,0">
+        <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" Foreground="{DynamicResource Text2}" Margin="0,2,8,0"/>
+        <TextBlock x:Name="Detail" DockPanel.Dock="Right" Style="{StaticResource Second}" Margin="16,0,0,0"/>
+        <TextBlock x:Name="Name" Style="{StaticResource Second}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="ModelGroup">
+      <StackPanel Margin="0,24,0,0">
+        <DockPanel Margin="0,0,0,8">
+          <TextBlock x:Name="Total" DockPanel.Dock="Right" Style="{StaticResource Second}" VerticalAlignment="Bottom"/>
+          <TextBlock x:Name="Name" Style="{StaticResource Strong}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,16,0"
+                     AutomationProperties.HeadingLevel="Level2"/>
+        </DockPanel>
+        <Border Style="{StaticResource List}"><StackPanel x:Name="Rows"/></Border>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="ModelRow">
+      <Border Style="{StaticResource Row}" Padding="16,10">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="76"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock x:Name="Name" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="Detail" Style="{StaticResource Second}" Margin="0,1,0,0"/>
+          </StackPanel>
+          <TextBlock x:Name="Size" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+          <Button x:Name="Show" Grid.Column="2" Content="Show in folder" Style="{StaticResource Link}" VerticalAlignment="Top" Margin="20,-1,0,0"/>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid x:Name="Canvas" Background="{DynamicResource Bg}">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="228"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- Left side -->
+    <Border Background="{DynamicResource Rail}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,0,1,0" Padding="12,20,12,18">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,20">
+          <Image x:Name="Logo" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="ComfyAvatar" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="11,0,0,1"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Top">
+          <RadioButton x:Name="NavChoose" Style="{StaticResource Nav}" Tag="&#xE9D5;" Content="Choose"/>
+          <RadioButton x:Name="NavInstall" Style="{StaticResource Nav}" Tag="&#xE896;" Content="Install"/>
+          <RadioButton x:Name="NavFinish" Style="{StaticResource Nav}" Tag="&#xE7C1;" Content="Finish"/>
+          <Border Height="1" Background="{DynamicResource Stroke}" Margin="11,10"/>
+          <RadioButton x:Name="NavModels" Style="{StaticResource Nav}" Tag="&#xEDA2;" Content="Models on this PC"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="11,0,0,0" VerticalAlignment="Bottom">
+          <TextBlock Text="This PC" Style="{StaticResource Strong}" FontSize="13" Margin="0,0,0,4"/>
+          <TextBlock x:Name="PcGpu" Style="{StaticResource Second}"/>
+          <TextBlock x:Name="PcMemory" Style="{StaticResource Second}"/>
+          <TextBlock x:Name="PcDisk" Style="{StaticResource Second}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <!-- Choose -->
+      <ScrollViewer x:Name="PageChoose" Style="{StaticResource Page}">
+        <StackPanel Margin="36,28,36,28" MaxWidth="820">
+          <TextBlock x:Name="ChooseTitle" Text="Set up ComfyAvatar" Style="{StaticResource Heading}"/>
+          <TextBlock x:Name="ChooseLead" Style="{StaticResource Second}" FontSize="14" LineHeight="20" Margin="0,6,0,0"
+                     Text="Choose the ComfyUI to use and the models to download. You can run setup again at any time to add more."/>
+          <Border x:Name="Blocker" CornerRadius="6" Background="{DynamicResource DangerSoft}" Padding="14,12" Margin="0,18,0,0" Visibility="Collapsed">
+            <DockPanel>
+              <TextBlock Text="&#xEA39;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Danger}" Margin="0,1,10,0"/>
+              <TextBlock x:Name="BlockerText" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Border>
+
+          <TextBlock Text="ComfyUI" Style="{StaticResource Section}" Margin="0,24,0,8"/>
+          <Border Style="{StaticResource List}">
+            <StackPanel>
+              <Border Style="{StaticResource Row}" BorderThickness="0">
+                <RadioButton x:Name="ComfyNew" GroupName="comfy" AutomationProperties.Name="Install a new one in this folder">
+                  <StackPanel>
+                    <TextBlock Text="Install a new one in this folder" Style="{StaticResource Strong}"/>
+                    <TextBlock x:Name="ComfyNewText" Style="{StaticResource Second}" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </RadioButton>
+              </Border>
+              <Border Style="{StaticResource Row}">
+                <StackPanel>
+                  <RadioButton x:Name="ComfyHave" GroupName="comfy" AutomationProperties.Name="Use one I already have">
+                    <StackPanel>
+                      <TextBlock Text="Use one I already have" Style="{StaticResource Strong}"/>
+                      <TextBlock Text="The folder with ComfyUI's main.py in it." Style="{StaticResource Second}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                  </RadioButton>
+                  <StackPanel x:Name="HavePanel" Margin="30,10,0,0">
+                    <DockPanel>
+                      <Button x:Name="Browse" DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0"/>
+                      <TextBox x:Name="HaveDir" AutomationProperties.Name="ComfyUI folder"/>
+                    </DockPanel>
+                    <DockPanel x:Name="HaveState" Margin="0,8,0,0">
+                      <TextBlock x:Name="HaveIcon" Style="{StaticResource Icon}" Margin="0,2,7,0"/>
+                      <TextBlock x:Name="HaveText" Style="{StaticResource Second}" AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="Models" Style="{StaticResource Section}"/>
+          <Border Style="{StaticResource List}"><StackPanel x:Name="PackRows"/></Border>
+
+          <TextBlock Text="Options" Style="{StaticResource Section}"/>
+          <Border Style="{StaticResource List}">
+            <StackPanel>
+              <Border Style="{StaticResource Row}" BorderThickness="0">
+                <StackPanel>
+                  <DockPanel>
+                    <Button x:Name="AddFolder" DockPanel.Dock="Right" Content="Add a folder..." Style="{StaticResource Link}" VerticalAlignment="Top" Margin="16,0,0,0"/>
+                    <CheckBox x:Name="UseFound" IsChecked="True" AutomationProperties.Name="Use model files already on this PC">
+                      <StackPanel>
+                        <TextBlock Text="Use model files already on this PC" Style="{StaticResource Strong}"/>
+                        <TextBlock x:Name="FoundText" Style="{StaticResource Second}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite"/>
+                      </StackPanel>
+                    </CheckBox>
+                  </DockPanel>
+                  <ProgressBar x:Name="ScanBar" IsIndeterminate="True" Height="3" Margin="30,10,0,2" Visibility="Collapsed"/>
+                  <StackPanel x:Name="FoundRows"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Row}">
+                <CheckBox x:Name="Shortcut" IsChecked="True" AutomationProperties.Name="Put a ComfyAvatar shortcut on the desktop">
+                  <TextBlock Text="Put a ComfyAvatar shortcut on the desktop" Style="{StaticResource Strong}"/>
+                </CheckBox>
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Install -->
+      <ScrollViewer x:Name="PageInstall" Style="{StaticResource Page}" Visibility="Collapsed">
+        <StackPanel Margin="36,28,36,28" MaxWidth="820">
+          <TextBlock x:Name="InstallTitle" Text="Installing ComfyAvatar" Style="{StaticResource Heading}"/>
+          <TextBlock x:Name="Stage" Style="{StaticResource Second}" FontSize="14" LineHeight="20" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"/>
+          <ProgressBar x:Name="Overall" Height="6" Margin="0,18,0,0" AutomationProperties.Name="Overall progress"/>
+          <DockPanel Margin="0,8,0,0">
+            <TextBlock x:Name="Percent" DockPanel.Dock="Left" FontWeight="SemiBold" MinWidth="46"/>
+            <TextBlock x:Name="TimeLeft" DockPanel.Dock="Right" Style="{StaticResource Second}" VerticalAlignment="Bottom"/>
+            <TextBlock x:Name="Amount" Style="{StaticResource Second}" VerticalAlignment="Bottom"/>
+          </DockPanel>
+
+          <Border x:Name="SignIn" CornerRadius="6" Background="{DynamicResource AccentSoft}" Padding="16,14,16,16" Margin="0,20,0,0" Visibility="Collapsed">
+            <StackPanel>
+              <TextBlock x:Name="SignInTitle" Style="{StaticResource Strong}" FontSize="15"/>
+              <TextBlock x:Name="SignInText" Style="{StaticResource Second}" Margin="0,4,0,0"/>
+              <StackPanel x:Name="SignInRows"/>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource List}" Margin="0,20,0,0"><StackPanel x:Name="StepRows"/></Border>
+
+          <Button x:Name="LogToggle" Content="Show details" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+          <TextBox x:Name="Log" Visibility="Collapsed" Height="210" Margin="0,8,0,0" Padding="10,8" IsReadOnly="True" VerticalContentAlignment="Stretch" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}"
+                   FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap" AutomationProperties.Name="Details"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Finish -->
+      <ScrollViewer x:Name="PageFinish" Style="{StaticResource Page}" Visibility="Collapsed">
+        <StackPanel Margin="36,28,36,28" MaxWidth="820">
+          <DockPanel>
+            <TextBlock x:Name="EndIcon" Style="{StaticResource Icon}" FontSize="30" Margin="0,4,14,0"/>
+            <TextBlock x:Name="EndTitle" Style="{StaticResource Heading}" AutomationProperties.LiveSetting="Assertive"/>
+          </DockPanel>
+          <TextBlock x:Name="EndText" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <Border x:Name="EndList" Style="{StaticResource List}" Margin="0,20,0,0"><StackPanel x:Name="EndRows"/></Border>
+
+          <StackPanel x:Name="TestPanel">
+            <TextBlock Text="Test picture" Style="{StaticResource Section}"/>
+            <TextBlock x:Name="TestText" Style="{StaticResource Second}" AutomationProperties.LiveSetting="Polite"/>
+            <ProgressBar x:Name="TestBar" IsIndeterminate="True" Margin="0,12,0,0" Visibility="Collapsed"/>
+            <Button x:Name="TestGo" Content="Make a test picture" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+            <Border x:Name="TestFrame" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Stroke}" HorizontalAlignment="Left" Margin="0,14,0,0" Visibility="Collapsed">
+              <Image x:Name="TestImage" MaxHeight="380" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="The test picture"/>
+            </Border>
+          </StackPanel>
+
+          <TextBox x:Name="EndLog" Visibility="Collapsed" MaxHeight="230" Height="Auto" MinHeight="90" Margin="0,18,0,0" Padding="10,8" IsReadOnly="True"
+                   Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}" VerticalContentAlignment="Stretch" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap"
+                   AutomationProperties.Name="The last lines of the details" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Models on this PC -->
+      <ScrollViewer x:Name="PageModels" Style="{StaticResource Page}" Visibility="Collapsed">
+        <StackPanel Margin="36,28,36,28" MaxWidth="820">
+          <TextBlock Text="Models on this PC" Style="{StaticResource Heading}"/>
+          <TextBlock x:Name="ModelsLead" Style="{StaticResource Second}" FontSize="14" LineHeight="20" Margin="0,6,0,0"/>
+          <Border x:Name="ModelsNote" CornerRadius="6" Background="{DynamicResource AccentSoft}" Padding="14,10" Margin="0,16,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="ModelsNoteText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </Border>
+          <ProgressBar x:Name="ModelsBar" IsIndeterminate="True" Margin="0,24,0,0" Visibility="Collapsed"/>
+          <TextBlock x:Name="ModelsEmpty" Style="{StaticResource Second}" Margin="0,24,0,0" Visibility="Collapsed"/>
+          <StackPanel x:Name="ModelGroups"/>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Bottom bar -->
+      <Border Grid.Row="1" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,1,0,0" Background="{DynamicResource Rail}" Padding="36,14">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+            <TextBlock x:Name="FootTitle" Style="{StaticResource Strong}"/>
+            <TextBlock x:Name="FootText" Style="{StaticResource Second}" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="Third"/>
+            <Button x:Name="Second" Margin="8,0,0,0"/>
+            <Button x:Name="First" Margin="8,0,0,0" Style="{StaticResource Primary}"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

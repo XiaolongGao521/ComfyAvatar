@@ -21,12 +21,19 @@ BLOCKED_WORDS = [
 NAME_RE = r"[a-z0-9][a-z0-9-]*"
 # A LoRA under ComfyUI's models/loras: sub-folders allowed, but no "..", no "." folder and no leading "/".
 LORA_FILE = r"(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.safetensors"
+# The model families a stills profile and a LoRA belong to. A LoRA works only on the family it was trained on.
+MODEL_BASES = ("z-image", "moss-image")
 ERROR_MARK = "!!! Exception during processing !!!"  # how ComfyUI's log opens a failed job
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 class SetError(Exception):
     """A set, persona, library or config file, or a job, that the tool refuses."""
+
+
+def lora_base(lora):
+    """The model family a persona's LoRA was trained on. One that does not say is a Z-Image LoRA."""
+    return lora.get("base", MODEL_BASES[0])
 
 
 def load_json(path):
@@ -80,6 +87,8 @@ def validate_persona(persona):
         strength = lora.get("strength", 1.0)
         if isinstance(strength, bool) or not isinstance(strength, (int, float)):
             raise SetError('persona lora "strength" must be a number')
+        if lora_base(lora) not in MODEL_BASES:
+            raise SetError(f'persona lora "base" is one of {", ".join(MODEL_BASES)}')
         if not trigger:
             raise SetError('a persona with a "lora" needs the "trigger" word it was trained with')
     body_loras = persona.get("body_loras")
@@ -92,6 +101,8 @@ def validate_persona(persona):
             strength = item.get("strength", 1.0)
             if isinstance(strength, bool) or not isinstance(strength, (int, float)) or not -5 <= strength <= 5:
                 raise SetError(f'body lora {item["file"]}: "strength" is a number from -5 to 5')
+            if lora_base(item) not in MODEL_BASES:
+                raise SetError(f'body lora {item["file"]}: "base" is one of {", ".join(MODEL_BASES)}')
             word = item.get("trigger")
             if word is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,30}", str(word)):
                 raise SetError(f'body lora {item["file"]}: "trigger" is one word of 3 to 31 letters, digits, "-" or "_"')

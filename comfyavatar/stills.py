@@ -8,7 +8,33 @@ import random
 import time
 from pathlib import Path
 
-from .core import SetError, check_text, chunks, validate_persona
+from .core import MODEL_BASES, SetError, check_text, chunks, lora_base, validate_persona
+
+Z_IMAGE = "z-image"  # the profile name of the config's own "model"
+MODEL_KEYS = ("base", "unet", "clip", "clip_type", "vae", "shift", "steps", "cfg", "sampler", "scheduler")
+
+
+def model_names(cfg):
+    """The stills profiles of the config: Z-Image, then those under "stills.profiles"."""
+    return [Z_IMAGE] + [n for n in (cfg.get("stills") or {}).get("profiles") or {} if n != Z_IMAGE]
+
+
+def model_of(cfg, name=None):
+    """The model the pictures are made with, checked: its files and its sampler settings.
+    "z-image" is the config's "model", which the LoRA trainer uses too, whatever the stills run on."""
+    section = cfg.get("stills") or {}
+    name = name or section.get("profile") or Z_IMAGE
+    if name not in model_names(cfg):
+        raise SetError(f'stills profile "{name}" is not in the config (there: {", ".join(model_names(cfg))})')
+    m = dict(cfg["model"], base=Z_IMAGE) if name == Z_IMAGE else dict(section["profiles"][name])
+    missing = [k for k in MODEL_KEYS if k not in m]
+    if missing:
+        raise SetError(f'stills profile "{name}" lacks: {", ".join(missing)}')
+    if m["base"] not in MODEL_BASES:
+        raise SetError(f'stills profile "{name}": "base" is one of {", ".join(MODEL_BASES)}')
+    m.setdefault("latent", "EmptySD3LatentImage")
+    m.setdefault("negative", "")
+    return dict(m, profile=name)
 
 
 def persona_text(persona, masked=False):
@@ -34,6 +60,21 @@ def persona_text(persona, masked=False):
 def persona_loras(persona):
     """The LoRAs the model passes through, in order: the persona's trained one, then its body LoRAs."""
     return ([persona["lora"]] if persona.get("lora") else []) + list(persona.get("body_loras") or [])
+
+
+def for_base(persona, base):
+    """The persona with only the LoRAs trained on this model family, and the files left out. On another
+    family a LoRA does nothing or harm. Without her own LoRA the description alone keeps the face."""
+    gone = [x["file"] for x in persona_loras(persona) if lora_base(x) != base]
+    if not gone:
+        return persona, []
+    out = {k: v for k, v in persona.items() if k not in ("lora", "body_loras")}
+    if persona.get("lora") and lora_base(persona["lora"]) == base:
+        out["lora"] = persona["lora"]
+    body = [b for b in persona.get("body_loras") or [] if lora_base(b) == base]
+    if body:
+        out["body_loras"] = body
+    return out, gone
 
 
 def without_missing_body_loras(persona, have):
@@ -135,18 +176,20 @@ def plan_jobs(spec, library, allow_repeats=False):
 
 
 def build_graph(jobs, cfg, prefix, loras=None):
-    """One ComfyUI API graph for a chunk. All prompts feed one zeroed conditioning that every
-    sampler takes as its negative (unused at CFG 1), so each prompt is encoded before any sampling.
+    """One ComfyUI API graph for a chunk. Every sampler's negative depends on all the prompts, so each
+    prompt is encoded before any sampling and the text encoder loads once. At CFG 1 the negative is
+    unused: a zeroed copy of the prompts. Above it, it is the model's negative text, passed through one
+    ConditioningAverage per prompt at strength 1.0, which leaves the text's own encoding unchanged.
     loras is a list of {"file", "strength"} (or one of them), as persona_loras gives it: the model
     passes through each in turn."""
     if isinstance(loras, dict):
         loras = [loras]
-    m = cfg["model"]
+    m = model_of(cfg)
     g = {
         "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": m["unet"], "weight_dtype": "default"}},
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": m["clip"], "type": m["clip_type"], "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": m["vae"]}},
-        "latent": {"class_type": "EmptySD3LatentImage", "inputs": {"width": cfg["width"], "height": cfg["height"], "batch_size": 1}},
+        "latent": {"class_type": m["latent"], "inputs": {"width": cfg["width"], "height": cfg["height"], "batch_size": 1}},
     }
     model = "unet"
     for n, lora in enumerate(loras or []):
@@ -157,11 +200,20 @@ def build_graph(jobs, cfg, prefix, loras=None):
     g["shift"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": [model, 0], "shift": m["shift"]}}
     for n, job in enumerate(jobs):
         g[f"enc{n}"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": job["prompt"]}}
-    prev = "enc0"
-    for n in range(1, len(jobs)):
-        g[f"comb{n}"] = {"class_type": "ConditioningCombine", "inputs": {"conditioning_1": [prev, 0], "conditioning_2": [f"enc{n}", 0]}}
-        prev = f"comb{n}"
-    g["neg"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": [prev, 0]}}
+    if m["cfg"] == 1:
+        prev = "enc0"
+        for n in range(1, len(jobs)):
+            g[f"comb{n}"] = {"class_type": "ConditioningCombine", "inputs": {"conditioning_1": [prev, 0], "conditioning_2": [f"enc{n}", 0]}}
+            prev = f"comb{n}"
+        g["neg"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": [prev, 0]}}
+    else:
+        g["negtext"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": m["negative"]}}
+        prev = "negtext"
+        for n in range(len(jobs)):
+            node = "neg" if n == len(jobs) - 1 else f"after{n}"
+            g[node] = {"class_type": "ConditioningAverage", "inputs": {
+                "conditioning_to": [prev, 0], "conditioning_from": [f"enc{n}", 0], "conditioning_to_strength": 1.0}}
+            prev = node
     for n, job in enumerate(jobs):
         g[f"ks{n}"] = {
             "class_type": "KSampler",
@@ -210,11 +262,21 @@ def write_manifest(set_dir, spec, cfg, jobs, times):
         rows.append(dict(j, file=pic.name if pic else None, seconds=times.get(j["name"])))
     manifest = {
         "set": spec["name"], "persona": spec.get("persona"), "seed": spec.get("seed", 1),
-        "model": cfg["model"], "lora": spec["persona_data"].get("lora"),
+        "model": model_of(cfg), "lora": spec["persona_data"].get("lora"),
         "body_loras": spec["persona_data"].get("body_loras"),
         "width": cfg["width"], "height": cfg["height"], "pictures": rows,
     }
     (Path(set_dir) / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def made_with(set_dir):
+    """The stills profile the set's pictures were made with, as its manifest records it, or None.
+    A manifest from before there were profiles is Z-Image's."""
+    try:
+        data = json.loads((Path(set_dir) / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return (data.get("model") or {}).get("profile", Z_IMAGE)
 
 
 def read_manifest(set_dir):

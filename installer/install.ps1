@@ -1,29 +1,45 @@
 <#
 ComfyAvatar setup. Double-click "Install ComfyAvatar.cmd" (in the folder above this one) to run it.
 
-It shows one window: where ComfyUI goes and which model packs to download. Then, without further
-questions, it gets uv and Python, ComfyUI, the PyTorch build that suits the NVIDIA driver, ComfyUI's
-packages and the chosen models, writes config.local.json and puts a ComfyAvatar shortcut on the desktop.
+It shows one window (window.ps1, window.xaml): where ComfyUI goes, which model packs to download and which
+model files are already on this PC. Install then runs this script a second time, hidden, as the worker
+that does the steps below, and the window shows its progress: uv and Python, ComfyUI, the PyTorch build
+that suits the NVIDIA driver, ComfyUI's packages, the chosen models, config.local.json and a ComfyAvatar
+shortcut on the desktop.
 Everything lands in this folder (runtime\ and ComfyUI\), so deleting the folder removes it all.
 Run it again at any time: what is there is kept, an interrupted download goes on where it stopped,
 and the window offers the packs not installed yet.
 
 Without the window (all optional):
-  -Packs stills,anime     the packs to install
+  -Yes                    install without the window and without questions
+  -Packs stills,anime     the packs to install (none: no models)
   -ComfyDir D:\ComfyUI    use this ComfyUI (a folder with main.py) instead of installing one
-  -Reuse D:\old\models    a folder with model files already on this PC: they are linked or copied, not downloaded
-  -Yes                    no window and no questions
+  -NewComfy               install a ComfyUI in this folder even if the settings name another one
+  -Reuse D:\old\models    a folder with model files already on this PC: they are linked or copied, not downloaded.
+                          Several folders: "D:\one|E:\two". Other ComfyUI folders are found without it.
   -NoShortcut             no desktop shortcut
-  -PreviewPicker x.png    draw the window into a picture and stop (for testing)
+  -ListModels             list the model files on this PC and where they are, then stop
+Windows:
+  -Models                 open the window at its list of installed models
+  -Preview folder         draw every page of the window into pictures there and stop (for testing)
+  -Theme light|dark|contrast   the window's colours (default: as Windows is set)
+Used by the window itself: -Hosted, -Events, -SkipFile.
 #>
 [CmdletBinding()]
 param(
     [string[]]$Packs,
     [string]$ComfyDir,
+    [switch]$NewComfy,
     [string[]]$Reuse,
     [switch]$Yes,
     [switch]$NoShortcut,
-    [string]$PreviewPicker
+    [switch]$ListModels,
+    [switch]$Models,
+    [string]$Preview,
+    [ValidateSet('', 'light', 'dark', 'contrast')][string]$Theme = '',
+    [switch]$Hosted,
+    [switch]$Events,
+    [string]$SkipFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,15 +49,21 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times slo
 . (Join-Path $PSScriptRoot 'common.ps1')
 $App = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Runtime = Join-Path $App 'runtime'
-$NewComfy = Join-Path $App 'ComfyUI'
+$NewComfyDir = Join-Path $App 'ComfyUI'
+$NoGpuText = 'No NVIDIA graphics card was found, or its driver is not installed. ComfyAvatar needs an NVIDIA card with 6 GB or more and its driver (https://www.nvidia.com/Download/index.aspx).'
 $Catalog = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'models.json') | ConvertFrom-Json
 $LogFile = Join-Path $Runtime 'install.log'
-$GB = [double](1024 * 1024 * 1024)
 $ComfyAndTorchGB = 6.5   # what a new ComfyUI with PyTorch and its packages takes on disk
 
-# -Packs stills,anime arrives from a .cmd as one string
+# -Packs stills,anime arrives from a .cmd as one string. A folder's name may hold a comma but never a "|".
 if ($Packs) { $Packs = @($Packs | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ }) }
-if ($Reuse) { $Reuse = @($Reuse | ForEach-Object { $_ -split ',' } | Where-Object { $_ }) }
+if ($Reuse) { $Reuse = @($Reuse | ForEach-Object { if ($_.Contains('|')) { $_ -split '\|' } else { $_ -split ',' } } | Where-Object { $_ }) }
+if ($Events) {
+    # The window reads this process's output: UTF-8, and each line as soon as it is written.
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+    $env:PYTHONUNBUFFERED = '1'
+    $env:PYTHONUTF8 = '1'
+}
 
 # ---- small helpers -------------------------------------------------------------------------------
 
@@ -50,8 +72,16 @@ function Write-Log([string]$Text) {
     Add-Content -LiteralPath $LogFile -Value ("{0}  {1}" -f (Get-Date -Format 's'), $Text) -Encoding UTF8
 }
 
-function Write-Step([string]$Text) {
+function Send-Event([string]$Event, [hashtable]$Data = @{}) {
+    # One line for the window to read; nothing without it.
+    if (-not $Events) { return }
+    $Data.event = $Event
+    [Console]::Out.WriteLine('::event ' + ($Data | ConvertTo-Json -Compress -Depth 5))
+}
+
+function Write-Step([string]$Id, [string]$Text) {
     $script:StepNo++
+    Send-Event 'step' @{ id = $Id; text = $Text }
     Write-Host ''
     Write-Host ("[{0}/{1}] {2}" -f $script:StepNo, $script:StepCount, $Text) -ForegroundColor Cyan
     Write-Log $Text
@@ -60,6 +90,7 @@ function Write-Step([string]$Text) {
 function Write-Note([string]$Text, [string]$Color = 'Gray') {
     Write-Host "  $Text" -ForegroundColor $Color
     Write-Log "  $Text"
+    Send-Event 'note' @{ text = $Text; warn = ($Color -eq 'Yellow') }
 }
 
 function Invoke-Native {
@@ -100,11 +131,6 @@ function Get-File {
         Remove-Item -LiteralPath $Dest -Force
         throw "The download of $Url is damaged (wrong checksum). Run the installer again."
     }
-}
-
-function Format-GB([double]$Bytes) {
-    if ($Bytes -gt 0 -and $Bytes -lt 0.1 * $GB) { return '{0:N0} MB' -f ($Bytes / 1MB) }   # the figure sliders: 46 MB, not 0.0 GB
-    '{0:N1} GB' -f ($Bytes / $GB)
 }
 
 # ---- this PC ---------------------------------------------------------------------------------------
@@ -183,7 +209,8 @@ function Get-PackState([string]$Comfy) {
     $state
 }
 
-function Get-DownloadBytes([string[]]$PackIds, [string]$Comfy) {
+function Get-DownloadBytes([string[]]$PackIds, [string]$Comfy, $Have = @{}) {
+    # What these packs still download. $Have: file id -> a copy of the file on this PC, which is used instead.
     $seen = @{}
     $total = [int64]0
     foreach ($pack in $Catalog.packs) {
@@ -191,269 +218,53 @@ function Get-DownloadBytes([string[]]$PackIds, [string]$Comfy) {
         foreach ($id in $pack.files) {
             if ($seen[$id]) { continue }
             $seen[$id] = $true
-            if (-not (Test-Model $id $Comfy)) { $total += [int64]$Catalog.files.$id.size }
+            if (-not $Have[$id] -and -not (Test-Model $id $Comfy)) { $total += [int64]$Catalog.files.$id.size }
         }
     }
     $total
 }
 
+function Get-DriveNeeds([string[]]$PackIds, [string]$Comfy, [bool]$New, $Have = @{}) {
+    # drive -> the bytes setup writes there. A copy on the same drive is linked, so it takes no space.
+    $needs = @{}
+    if ($New -and -not (Test-Path -LiteralPath (Join-Path $Comfy '.venv\Scripts\python.exe'))) { $needs[[IO.Path]::GetPathRoot($Comfy).ToUpper()] = $ComfyAndTorchGB * $GB }
+    foreach ($id in @($Catalog.packs | Where-Object { $PackIds -contains $_.id } | ForEach-Object { $_.files } | Select-Object -Unique)) {
+        if (Test-Model $id $Comfy) { continue }
+        $drive = [IO.Path]::GetPathRoot((Get-ModelPath $id $Comfy)).ToUpper()
+        if ($Have[$id] -and [IO.Path]::GetPathRoot($Have[$id]).ToUpper() -eq $drive) { continue }
+        $needs[$drive] = [double]$needs[$drive] + [int64]$Catalog.files.$id.size
+    }
+    $needs
+}
+
+function Get-SpaceProblem($Needs) {
+    # What to tell the user when a drive has too little room (5 GB stay free), or nothing.
+    foreach ($drive in $Needs.Keys) {
+        $need = $Needs[$drive] / $GB + 5
+        $free = (Get-FreeBytes $drive) / $GB
+        if ($need -gt $free) { return ('This needs {0:N0} GB on {1} and {2:N0} GB are free. Free some space or choose fewer models.' -f $need, $drive.TrimEnd('\'), $free) }
+    }
+}
+
 function Get-PackWarning($Pack, $Gpu, [int]$RamGB) {
     $why = @()
+    if (-not $Gpu) { return $null }
     if ($Pack.min_vram_gb -and $Gpu.VramGB -lt $Pack.min_vram_gb) { $why += "a graphics card with $($Pack.min_vram_gb) GB (this PC: $($Gpu.VramGB) GB)" }
     if ($Pack.min_ram_gb -and $RamGB -lt $Pack.min_ram_gb) { $why += "$($Pack.min_ram_gb) GB of memory (this PC: $RamGB GB)" }
-    if ($why) { return 'Wants ' + ($why -join ' and ') + ': it may not run here.' }
+    if ($why) { return 'Wants ' + ($why -join ' and ') + ', so it may not run here.' }
     $null
 }
 
-# ---- the window --------------------------------------------------------------------------------
+function Test-DefaultPack($Pack, $Gpu, [int]$RamGB) {
+    # Ticked from the start: the packs marked so, and those meant for a card as large as this one.
+    $Pack.default -or ($Pack.default_vram_gb -and $Gpu -and $Gpu.VramGB -ge $Pack.default_vram_gb -and -not (Get-PackWarning $Pack $Gpu $RamGB))
+}
 
-function Show-Picker {
-    param($Gpu, [int]$RamGB, [string]$Mode, [string]$ExistingDir, [string[]]$Selected, [string]$PreviewPath)
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    if (-not ('ComfyAvatarDpi' -as [type])) {
-        Add-Type -Name ComfyAvatarDpi -Namespace '' -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
-    }
-    [void][ComfyAvatarDpi]::SetProcessDPIAware()
-    [System.Windows.Forms.Application]::EnableVisualStyles()
-    $g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero)
-    $k = $g.DpiX / 96.0
-    $g.Dispose()
-    $W = [int](600 * $k)
-    $grey = [System.Drawing.Color]::FromArgb(90, 90, 90)
-    $warnColor = [System.Drawing.Color]::FromArgb(170, 60, 0)
-
-    $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'ComfyAvatar setup'
-    $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
-    $form.FormBorderStyle = 'FixedDialog'
-    $form.MaximizeBox = $false
-    $form.MinimizeBox = $false
-    $form.AutoSize = $true
-    $form.AutoSizeMode = 'GrowAndShrink'
-    $form.StartPosition = 'CenterScreen'
-    $form.BackColor = [System.Drawing.Color]::White
-    $form.Padding = New-Object System.Windows.Forms.Padding([int](20 * $k))
-
-    function New-Stack {
-        $p = New-Object System.Windows.Forms.FlowLayoutPanel
-        $p.FlowDirection = 'TopDown'
-        $p.WrapContents = $false
-        $p.AutoSize = $true
-        $p.AutoSizeMode = 'GrowAndShrink'
-        $p.Margin = New-Object System.Windows.Forms.Padding(0)
-        $p
-    }
-    # header, then the choices in a panel that scrolls on a small screen, then the total and the buttons
-    $outer = New-Stack
-    $form.Controls.Add($outer)
-    $scroll = New-Object System.Windows.Forms.Panel
-    $scroll.AutoScroll = $true
-    $scroll.Margin = New-Object System.Windows.Forms.Padding(0)
-    $flow = New-Stack
-    $scroll.Controls.Add($flow)
-
-    function New-Label([string]$Text, [int]$Size = 10, [string]$Style = 'Regular', $Color = $null, [int]$Indent = 0, [int]$Top = 0) {
-        $l = New-Object System.Windows.Forms.Label
-        $l.Text = $Text
-        $l.AutoSize = $true
-        $l.MaximumSize = New-Object System.Drawing.Size(($W - $Indent), 0)
-        $l.Font = New-Object System.Drawing.Font('Segoe UI', $Size, [System.Drawing.FontStyle]$Style)
-        if ($Color) { $l.ForeColor = $Color }
-        $l.Margin = New-Object System.Windows.Forms.Padding($Indent, $Top, 0, [int](2 * $k))
-        $l
-    }
-    function New-Row {
-        $r = New-Object System.Windows.Forms.FlowLayoutPanel
-        $r.FlowDirection = 'LeftToRight'
-        $r.WrapContents = $false
-        $r.AutoSize = $true
-        $r.AutoSizeMode = 'GrowAndShrink'
-        $r.Margin = New-Object System.Windows.Forms.Padding([int](22 * $k), 0, 0, 0)
-        $r
-    }
-    function New-PathBox([string]$Text) {
-        $t = New-Object System.Windows.Forms.TextBox
-        $t.Text = $Text
-        $t.Width = [int](430 * $k)
-        $t
-    }
-
-    $outer.Controls.Add((New-Label 'ComfyAvatar setup' 16 'Bold'))
-    $outer.Controls.Add((New-Label ("This PC: {0}, {1} GB  -  {2} GB memory  -  {3} free on {4}" -f $Gpu.Name, $Gpu.VramGB, $RamGB,
-        (Format-GB (Get-FreeBytes $App)), ([IO.Path]::GetPathRoot($App).TrimEnd('\'))) 9 'Regular' $grey))
-
-    $outer.Controls.Add($scroll)
-
-    # where ComfyUI is
-    $flow.Controls.Add((New-Label 'ComfyUI' 11 'Bold' $null 0 ([int](10 * $k))))
-    $rbNew = New-Object System.Windows.Forms.RadioButton
-    $rbNew.Text = "Install ComfyUI in this folder (about $ComfyAndTorchGB GB with PyTorch)"
-    $rbNew.AutoSize = $true
-    $rbOld = New-Object System.Windows.Forms.RadioButton
-    $rbOld.Text = 'Use a ComfyUI I already have:'
-    $rbOld.AutoSize = $true
-    $flow.Controls.Add($rbNew)
-    $flow.Controls.Add($rbOld)
-    $rowOld = New-Row
-    $tbOld = New-PathBox $ExistingDir
-    $btOld = New-Object System.Windows.Forms.Button
-    $btOld.Text = 'Browse...'
-    $btOld.AutoSize = $true
-    $rowOld.Controls.Add($tbOld)
-    $rowOld.Controls.Add($btOld)
-    $flow.Controls.Add($rowOld)
-    $lbOld = New-Label '' 9 'Regular' $warnColor ([int](22 * $k))
-    $flow.Controls.Add($lbOld)
-
-    # the packs
-    $flow.Controls.Add((New-Label 'Models to download' 11 'Bold' $null 0 ([int](10 * $k))))
-    $boxes = @{}
-    foreach ($pack in $Catalog.packs) {
-        $cb = New-Object System.Windows.Forms.CheckBox
-        $cb.Text = $pack.title
-        $cb.AutoSize = $true
-        $cb.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
-        $cb.Margin = New-Object System.Windows.Forms.Padding(0, [int](6 * $k), 0, 0)
-        $cb.Checked = $Selected -contains $pack.id
-        $boxes[$pack.id] = $cb
-        $flow.Controls.Add($cb)
-        $flow.Controls.Add((New-Label $pack.text 9 'Regular' $grey ([int](22 * $k))))
-        $warn = Get-PackWarning $pack $Gpu $RamGB
-        if ($warn) { $flow.Controls.Add((New-Label $warn 9 'Regular' $warnColor ([int](22 * $k)))) }
-    }
-
-    # files already on this PC
-    $flow.Controls.Add((New-Label 'Model files already downloaded? (optional)' 11 'Bold' $null 0 ([int](12 * $k))))
-    $flow.Controls.Add((New-Label 'The folder that holds them, for example an older ComfyUI''s models folder: they are used instead of downloaded.' 9 'Regular' $grey))
-    $rowReuse = New-Row
-    $rowReuse.Margin = New-Object System.Windows.Forms.Padding(0)
-    $tbReuse = New-PathBox ''
-    $tbReuse.Width = [int](452 * $k)
-    $btReuse = New-Object System.Windows.Forms.Button
-    $btReuse.Text = 'Browse...'
-    $btReuse.AutoSize = $true
-    $rowReuse.Controls.Add($tbReuse)
-    $rowReuse.Controls.Add($btReuse)
-    $flow.Controls.Add($rowReuse)
-
-    # totals and buttons
-    $lbTotal = New-Label '' 10 'Bold' $null 0 ([int](12 * $k))
-    $outer.Controls.Add($lbTotal)
-    $rowButtons = New-Object System.Windows.Forms.FlowLayoutPanel
-    $rowButtons.AutoSize = $true
-    $rowButtons.Margin = New-Object System.Windows.Forms.Padding(0, [int](10 * $k), 0, 0)
-    $btGo = New-Object System.Windows.Forms.Button
-    $btGo.Text = 'Install'
-    $btGo.AutoSize = $true
-    $btGo.MinimumSize = New-Object System.Drawing.Size([int](110 * $k), [int](34 * $k))
-    $btCancel = New-Object System.Windows.Forms.Button
-    $btCancel.Text = 'Cancel'
-    $btCancel.AutoSize = $true
-    $btCancel.MinimumSize = New-Object System.Drawing.Size([int](110 * $k), [int](34 * $k))
-    $btCancel.DialogResult = 'Cancel'
-    $rowButtons.Controls.Add($btGo)
-    $rowButtons.Controls.Add($btCancel)
-    $outer.Controls.Add($rowButtons)
-    $form.AcceptButton = $btGo
-    $form.CancelButton = $btCancel
-
-    $ui = @{ Result = $null }
-    $refresh = {
-        $old = $rbOld.Checked
-        $tbOld.Enabled = $old
-        $btOld.Enabled = $old
-        $comfy = $NewComfy
-        $lbOld.Text = ''
-        $lbOld.Visible = $false
-        if ($old) {
-            $found = Resolve-Comfy $tbOld.Text
-            if ($found) {
-                $comfy = $found.Dir
-                if (-not $found.Python) { $lbOld.Text = 'No Python found beside this ComfyUI (.venv, venv or python_embeded).' }
-            } else {
-                $comfy = $null
-                $lbOld.Text = 'Pick the folder that holds ComfyUI''s main.py.'
-            }
-        }
-        $chosen = @()
-        $state = if ($comfy) { Get-PackState $comfy } else { @{} }
-        foreach ($pack in $Catalog.packs) {
-            $cb = $boxes[$pack.id]
-            $missing = if ($comfy) { $state[$pack.id] } else { [int64]1 }
-            $all = [int64]0
-            foreach ($id in $pack.files) { $all += [int64]$Catalog.files.$id.size }
-            if ($comfy -and $missing -eq 0) {
-                $cb.Checked = $true
-                $cb.Enabled = $false
-                $cb.Text = "$($pack.title)  (installed)"
-            } else {
-                $cb.Enabled = $true
-                $cb.Text = "$($pack.title)  ($(Format-GB $(if ($comfy) { $missing } else { $all })))"
-            }
-            if ($cb.Checked -and $cb.Enabled) { $chosen += $pack.id }
-        }
-        $bytes = if ($comfy) { Get-DownloadBytes $chosen $comfy } else { [int64]0 }
-        $need = $bytes / $GB + $(if ($old) { 0 } else { $ComfyAndTorchGB })
-        $free = (Get-FreeBytes $App) / $GB
-        $extra = if ($old) { '' } else { " plus about $ComfyAndTorchGB GB for ComfyUI and PyTorch" }
-        $lbTotal.Text = ('To download: {0}{1}.  Free on this drive: {2:N1} GB.' -f (Format-GB $bytes), $extra, $free)
-        if ($need + 5 -gt $free) {
-            $lbTotal.ForeColor = $warnColor
-            $lbTotal.Text += '  Not enough space: untick a pack or free some space.'
-        } else {
-            $lbTotal.ForeColor = [System.Drawing.Color]::Black
-        }
-        $lbOld.Visible = [bool]$lbOld.Text
-        $btGo.Enabled = (-not $old -or ($comfy -and $found.Python)) -and ($need + 5 -le $free)
-        $ui.Comfy = $comfy
-        $ui.Chosen = $chosen
-    }
-    $rbNew.add_CheckedChanged($refresh)
-    $tbOld.add_TextChanged($refresh)
-    foreach ($cb in $boxes.Values) { $cb.add_CheckedChanged($refresh) }
-    $pickFolder = {
-        param($box, $text)
-        $d = New-Object System.Windows.Forms.FolderBrowserDialog
-        $d.Description = $text
-        if ($box.Text -and (Test-Path -LiteralPath $box.Text)) { $d.SelectedPath = $box.Text }
-        if ($d.ShowDialog($form) -eq 'OK') { $box.Text = $d.SelectedPath }
-    }
-    $btOld.add_Click({ & $pickFolder $tbOld 'The ComfyUI folder (the one with main.py)' })
-    $btReuse.add_Click({ & $pickFolder $tbReuse 'A folder with model files already on this PC' })
-    $btGo.add_Click({
-        $ui.Result = [pscustomobject]@{
-            Mode = $(if ($rbOld.Checked) { 'existing' } else { 'new' })
-            ComfyDir = $ui.Comfy
-            Packs = @($ui.Chosen)
-            Reuse = $(if ($tbReuse.Text.Trim()) { @($tbReuse.Text.Trim()) } else { @() })
-        }
-        $form.DialogResult = 'OK'
-        $form.Close()
-    })
-
-    if ($Mode -eq 'existing') { $rbOld.Checked = $true } else { $rbNew.Checked = $true }
-    & $refresh
-    # The middle part as tall as it needs, but no taller than the screen leaves room for.
-    $flow.PerformLayout()
-    $pref = $flow.PreferredSize
-    $room = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height - [int](260 * $k)
-    $bar = [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
-    if ($pref.Height -le $room) { $scroll.Size = New-Object System.Drawing.Size($pref.Width, $pref.Height) }
-    else { $scroll.Size = New-Object System.Drawing.Size(($pref.Width + $bar + [int](4 * $k)), [Math]::Max($room, [int](200 * $k))) }
-
-    if ($PreviewPath) {
-        $form.StartPosition = 'Manual'
-        $form.Location = New-Object System.Drawing.Point(-5000, -5000)
-        $form.Show()
-        [System.Windows.Forms.Application]::DoEvents()
-        $bmp = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
-        $form.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
-        $bmp.Save($PreviewPath, [System.Drawing.Imaging.ImageFormat]::Png)
-        $form.Close()
-        return $null
-    }
-    [void]$form.ShowDialog()
-    $ui.Result
+function Get-ReuseFolders($Found, [string[]]$PackIds, [string]$Comfy) {
+    # The folders among the models found on this PC that hold a file these packs still need.
+    $need = @($Catalog.packs | Where-Object { $PackIds -contains $_.id } | ForEach-Object { $_.files } | Select-Object -Unique |
+        Where-Object { -not (Test-Model $_ $Comfy) })
+    @($Found | Where-Object { $_.Kind -eq 'pack' -and $need -contains $_.Id } | ForEach-Object { $_.Folder } | Select-Object -Unique)
 }
 
 # ---- the install steps ---------------------------------------------------------------------------
@@ -480,22 +291,22 @@ function Install-Uv {
 }
 
 function Install-ComfyUI([string]$Uv, $Gpu) {
-    $marker = Join-Path $NewComfy '.comfyavatar-version'
+    $marker = Join-Path $NewComfyDir '.comfyavatar-version'
     if (-not ((Test-Path -LiteralPath $marker) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $Catalog.comfyui.version))) {
-        Write-Note "ComfyUI $($Catalog.comfyui.version)"
+        Write-Note "Getting ComfyUI $($Catalog.comfyui.version)"
         $zip = Join-Path $Runtime "downloads\ComfyUI-$($Catalog.comfyui.version).zip"
         Get-File $Catalog.comfyui.zip $zip $Catalog.comfyui.sha256
-        New-Item -ItemType Directory -Force $NewComfy | Out-Null
-        Invoke-Native "$env:SystemRoot\System32\tar.exe" @('-xf', $zip, '-C', $NewComfy, '--strip-components', '1') 'Unpacking ComfyUI'
+        New-Item -ItemType Directory -Force $NewComfyDir | Out-Null
+        Invoke-Native "$env:SystemRoot\System32\tar.exe" @('-xf', $zip, '-C', $NewComfyDir, '--strip-components', '1') 'Unpacking ComfyUI'
         Set-Content -LiteralPath $marker -Value $Catalog.comfyui.version -Encoding ASCII
     } else {
         Write-Note "ComfyUI $($Catalog.comfyui.version) is there"
     }
-    $py = Join-Path $NewComfy '.venv\Scripts\python.exe'
+    $py = Join-Path $NewComfyDir '.venv\Scripts\python.exe'
     if (-not (Test-Native $py @('-c', 'import sys'))) {
-        Write-Note "Python $($Catalog.python)"
+        Write-Note "Getting Python $($Catalog.python)"
         Invoke-Native $Uv @('python', 'install', $Catalog.python) 'Installing Python'
-        Invoke-Native $Uv @('venv', '--clear', '--python', $Catalog.python, (Join-Path $NewComfy '.venv')) 'Making the Python environment'
+        Invoke-Native $Uv @('venv', '--clear', '--python', $Catalog.python, (Join-Path $NewComfyDir '.venv')) 'Making the Python environment'
     }
     if (-not (Test-Native $py @('-c', 'import torch'))) {
         $old = Get-Location
@@ -504,11 +315,11 @@ function Install-ComfyUI([string]$Uv, $Gpu) {
         if ($LASTEXITCODE -ne 0 -or -not $index) {
             throw "The NVIDIA driver ($($Gpu.Driver)) is too old for PyTorch. Update it (https://www.nvidia.com/Download/index.aspx), restart the PC and run the installer again."
         }
-        Write-Note "PyTorch for this graphics card ($($index.Split('/')[-1]), about 3 GB)"
+        Write-Note "Getting PyTorch for this graphics card ($($index.Split('/')[-1]), about 3 GB)"
         Invoke-Native $Uv (@('pip', 'install', '--python', $py) + @($Catalog.torch.packages) + @('--index-url', $index)) 'Installing PyTorch'
     }
-    Write-Note "ComfyUI's packages"
-    Invoke-Native $Uv (@('pip', 'install', '--python', $py, '-r', (Join-Path $NewComfy 'requirements.txt')) + @($Catalog.extra_packages)) "Installing ComfyUI's packages"
+    Write-Note "Getting ComfyUI's packages"
+    Invoke-Native $Uv (@('pip', 'install', '--python', $py, '-r', (Join-Path $NewComfyDir 'requirements.txt')) + @($Catalog.extra_packages)) "Installing ComfyUI's packages"
     if (-not (Test-Native $py @('-c', 'import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)'))) {
         Write-Note 'PyTorch does not see the graphics card. Update the NVIDIA driver, restart and run the installer again.' 'Yellow'
     }
@@ -531,7 +342,7 @@ function New-Shortcut {
     $s = $shell.CreateShortcut($lnk)
     $s.TargetPath = Join-Path $App 'ComfyAvatar.cmd'
     $s.WorkingDirectory = $App
-    $s.IconLocation = "$env:SystemRoot\System32\imageres.dll,67"
+    $s.IconLocation = Join-Path $PSScriptRoot 'comfyavatar.ico'
     $s.Description = 'ComfyAvatar: pictures, video and LoRA training through ComfyUI'
     $s.Save()
     $lnk
@@ -541,37 +352,72 @@ function New-Shortcut {
 
 $script:StepNo = 0
 $script:StepCount = 0
+$lock = $null
 try {
     Set-Location $App
-    $Host.UI.RawUI.WindowTitle = 'ComfyAvatar setup'
-    Write-Host 'ComfyAvatar setup' -ForegroundColor White
-    Write-Log "setup started in $App"
-    if ($App.Length -gt 110) {
-        Write-Note "This folder's path is long ($($App.Length) characters). If the install fails, move the folder closer to the drive (for example C:\ComfyAvatar) and run it again." 'Yellow'
+    $windowed = -not ($Yes -or $ListModels)
+    if ($windowed -and -not $Hosted -and -not $Preview) {
+        # The window does not need this console: go on in a hidden one and let this one close.
+        $again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $PSCommandPath, '-Hosted')
+        if ($Packs) { $again += @('-Packs', ($Packs -join ',')) }
+        if ($ComfyDir) { $again += @('-ComfyDir', $ComfyDir) }
+        if ($Reuse) { $again += @('-Reuse', (($Reuse -join '|') + '|')) }
+        if ($Theme) { $again += @('-Theme', $Theme) }
+        foreach ($name in @('NewComfy', 'NoShortcut', 'Models')) { if (Get-Variable $name -ValueOnly) { $again += "-$name" } }
+        Write-Host 'Opening ComfyAvatar setup...'
+        $ready = New-Object Threading.EventWaitHandle($false, 'ManualReset', 'Local\ComfyAvatar-window-ready')
+        $window = Start-Process -FilePath $PowerShellExe -ArgumentList (($again | ForEach-Object { Format-Arg $_ }) -join ' ') -WorkingDirectory $App -WindowStyle Hidden -PassThru
+        for ($i = 0; $i -lt 100 -and -not $window.HasExited -and -not $ready.WaitOne(200); $i++) { }   # this console stays until there is something to see
+        exit 0
     }
 
     $gpu = Get-Gpu
-    if (-not $gpu) {
-        throw 'No NVIDIA graphics card was found, or its driver is not installed. ComfyAvatar needs an NVIDIA card with 6 GB or more and its driver (https://www.nvidia.com/Download/index.aspx).'
-    }
     $ramGB = [int][math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / $GB)
 
-    # What the window starts with: a ComfyUI named on the command line or in the config, else a new one.
+    # What setup starts with: a ComfyUI named on the command line or in the config, else a new one.
     $configured = Get-ConfiguredComfy
     $mode = 'new'
     $existing = ''
-    if ($ComfyDir) {
+    if ($NewComfy) {
+        if ($configured -and $configured.Dir -ne $NewComfyDir) { $existing = $configured.Dir }
+    } elseif ($ComfyDir) {
         $mode = 'existing'; $existing = $ComfyDir
-    } elseif ($configured -and $configured.Dir -ne $NewComfy) {
+    } elseif ($configured -and $configured.Dir -ne $NewComfyDir) {
         $mode = 'existing'; $existing = $configured.Dir
     }
-    $startComfy = if ($mode -eq 'existing') { (Resolve-Comfy $existing).Dir } else { $NewComfy }
-    if ($Packs) { $selected = $Packs } else {
-        $selected = @($Catalog.packs | Where-Object { $_.default } | ForEach-Object { $_.id })
+
+    if ($windowed) {
+        . (Join-Path $PSScriptRoot 'window.ps1')
+        $start = @{ Gpu = $gpu; RamGB = $ramGB; Mode = $mode; ExistingDir = $existing; Packs = $Packs; Reuse = @($Reuse)
+                    NoShortcut = [bool]$NoShortcut; Page = $(if ($Models) { 'models' } else { 'choose' }); Theme = $Theme; Preview = $Preview }
+        exit (Show-Setup $start)
+    }
+    if ($ListModels) {
+        Write-Models @(Find-Models $Catalog $App (Get-ModelFolders @($existing, $NewComfyDir)))
+        Write-Host ''
+        Write-Host $UninstallHelp
+        exit 0
+    }
+
+    $Host.UI.RawUI.WindowTitle = 'ComfyAvatar setup'
+    Write-Host 'ComfyAvatar setup' -ForegroundColor White
+    Write-Log "setup started in $App"
+    $lock = New-Object Threading.Mutex($false, 'Local\ComfyAvatar-setup')
+    $mine = $true
+    try { $mine = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { }   # the last run was stopped: the lock is ours
+    if (-not $mine) { $lock = $null; throw 'Another ComfyAvatar setup is running. Wait until it is done, or close it.' }
+    if ($App.Length -gt 110) {
+        Write-Note "This folder's path is long ($($App.Length) characters). If the install fails, move the folder closer to the drive (for example C:\ComfyAvatar) and run it again." 'Yellow'
+    }
+    if (-not $gpu) { throw $NoGpuText }
+
+    $startComfy = if ($mode -eq 'existing') { (Resolve-Comfy $existing).Dir } else { $NewComfyDir }
+    if ($Packs) { $selected = @($Packs | Where-Object { $_ -ne 'none' }) } else {
+        $selected = @($Catalog.packs | Where-Object { Test-DefaultPack $_ $gpu $ramGB } | ForEach-Object { $_.id })
     }
     if ($startComfy) {
         $state = Get-PackState $startComfy
-        $selected = @($selected) + @($Catalog.packs | Where-Object { $state[$_.id] -eq 0 } | ForEach-Object { $_.id }) | Select-Object -Unique
+        $selected = @(@($selected) + @($Catalog.packs | Where-Object { $state[$_.id] -eq 0 } | ForEach-Object { $_.id }) | Select-Object -Unique)
     }
     foreach ($p in $selected) {
         if (-not ($Catalog.packs | Where-Object { $_.id -eq $p })) {
@@ -579,62 +425,58 @@ try {
         }
     }
 
-    if ($PreviewPicker) {
-        Show-Picker -Gpu $gpu -RamGB $ramGB -Mode $mode -ExistingDir $existing -Selected $selected -PreviewPath $PreviewPicker | Out-Null
-        Write-Host "drew the setup window into $PreviewPicker"
-        exit 0
-    }
-    if ($Yes) {
-        $choice = [pscustomobject]@{ Mode = $mode; ComfyDir = $startComfy; Packs = @($selected); Reuse = @($Reuse) }
-    } else {
-        $choice = Show-Picker -Gpu $gpu -RamGB $ramGB -Mode $mode -ExistingDir $existing -Selected $selected
-        if (-not $choice) { Write-Host 'Setup cancelled; nothing was changed.'; exit 1 }
-        if ($Reuse) { $choice.Reuse = @($choice.Reuse) + @($Reuse) }
-    }
-
     $comfy = $null
     $py = $null
-    if ($choice.Mode -eq 'existing') {
-        $found = Resolve-Comfy $choice.ComfyDir
-        if (-not $found) { throw "No ComfyUI (main.py) in $($choice.ComfyDir)." }
+    if ($mode -eq 'existing') {
+        $found = Resolve-Comfy $existing
+        if (-not $found) { throw "No ComfyUI (main.py) in $existing." }
         if (-not $found.Python) { throw "No Python found beside the ComfyUI in $($found.Dir) (looked for .venv, venv and python_embeded)." }
         $comfy = $found.Dir
         $py = $found.Python
     }
-    $packList = @($choice.Packs)
-    $script:StepCount = 4 + $(if ($NoShortcut) { 0 } else { 1 })
-    $needGB = (Get-DownloadBytes $packList $(if ($comfy) { $comfy } else { $NewComfy })) / $GB + $(if ($comfy) { 0 } else { $ComfyAndTorchGB })
-    $freeGB = (Get-FreeBytes $App) / $GB
-    if ($needGB + 5 -gt $freeGB) {
-        throw ('This needs about {0:N0} GB and the drive has {1:N0} GB free. Free some space or choose fewer model packs.' -f ($needGB + 5), $freeGB)
+    $packList = @($selected)
+    $goal = if ($comfy) { $comfy } else { $NewComfyDir }
+    $reuseList = @($Reuse | Where-Object { $_ })
+    if (-not $Events) {   # the window has looked already, and asked
+        foreach ($folder in (Get-ReuseFolders @(Find-Models $Catalog $App (Get-ModelFolders @($existing, $NewComfyDir))) $packList $goal)) {
+            if ($reuseList -notcontains $folder) { Write-Note "Model files found in ${folder}: used instead of downloaded."; $reuseList += $folder }
+        }
     }
+    $script:StepCount = 4 + $(if ($NoShortcut) { 0 } else { 1 })
+    $have = @{}
+    if ($reuseList) { foreach ($m in (Find-Models $Catalog $App $reuseList)) { if ($m.Kind -eq 'pack') { $have[$m.Id] = $m.Path } } }
+    $problem = Get-SpaceProblem (Get-DriveNeeds $packList $goal (-not $comfy) $have)
+    if ($problem) { throw $problem }
 
-    Write-Step 'Getting the installer tool (uv)'
+    Write-Step 'tools' 'Getting the installer tool (uv)'
     $uv = Install-Uv
 
     if ($comfy) {
-        Write-Step "Checking the ComfyUI in $comfy"
+        Write-Step 'comfy' "Checking the ComfyUI in $comfy"
         Install-Extras $uv $py
     } else {
-        Write-Step 'Installing ComfyUI, Python and PyTorch (the first time this takes a while)'
-        $comfy = $NewComfy
+        Write-Step 'comfy' 'Installing ComfyUI, Python and PyTorch (the first time this takes a while)'
+        $comfy = $NewComfyDir
         $py = Install-ComfyUI $uv $gpu
     }
 
-    Write-Step $(if ($packList) { "Getting the models: $($packList -join ', ')" } else { 'No model packs chosen' })
+    Write-Step 'models' $(if ($packList) { "Getting the models: $($packList -join ', ')" } else { 'No model packs chosen' })
     if ($packList) {
-        $reuseArgs = @()
-        foreach ($r in @($choice.Reuse)) { if ($r) { $reuseArgs += @('--reuse', $r) } }
-        # With the window, a file that needs a Civitai sign-in opens in the browser and setup waits for it.
-        if (-not $Yes) { $reuseArgs += '--browser' }
-        Invoke-Native $py (@('-m', 'comfyavatar.install', 'get') + $packList + @('--comfy-dir', $comfy) + $reuseArgs) 'Getting the models'
+        $more = @()
+        foreach ($r in $reuseList) { $more += @('--reuse', $r) }
+        if ($Events) {
+            # The window can show a page to sign in on and has a button to skip it.
+            $more += @('--browser', '--events')
+            if ($SkipFile) { $more += @('--skip-file', $SkipFile) }
+        }
+        Invoke-Native $py (@('-m', 'comfyavatar.install', 'get') + $packList + @('--comfy-dir', $comfy) + $more) 'Getting the models'
     }
 
-    Write-Step 'Writing the settings (config.local.json)'
+    Write-Step 'settings' 'Writing the settings (config.local.json)'
     Invoke-Native $py @('-m', 'comfyavatar.install', 'config', '--comfy-dir', $comfy, '--python', $py) 'Writing the settings'
 
     if (-not $NoShortcut) {
-        Write-Step 'Putting a ComfyAvatar shortcut on the desktop'
+        Write-Step 'shortcut' 'Putting a ComfyAvatar shortcut on the desktop'
         Write-Note (New-Shortcut)
     }
 
@@ -645,25 +487,26 @@ try {
     Write-Host 'Start it with the ComfyAvatar shortcut on the desktop (or ComfyAvatar.cmd in this folder).'
     Write-Host 'Run "Install ComfyAvatar" again at any time to add model packs.'
     Write-Log 'setup finished'
-    if (-not $Yes) {
-        $stillsReady = (Get-PackState $comfy)['stills'] -eq 0
-        if ($stillsReady) {
-            $answer = Read-Host 'Make a test picture now to see that it all works? (Y/n)'
-            if ($answer -notmatch '^\s*n') {
-                [void](Start-Native $PowerShellExe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'menu.ps1'), '-Run', 'test'))
-            }
-        }
-        Read-Host 'Press Enter to close this window' | Out-Null
-    }
+    Send-Event 'finished' @{ comfy = $comfy }
     exit 0
 }
 catch {
+    $why = $_.Exception.Message
+    Write-Log "STOPPED: $why"
+    Write-Log ($_.ScriptStackTrace)
+    Send-Event 'failed' @{ text = $why }
+    if ($windowed -and -not $Preview) {
+        # The window could not open: say so where the user can see it.
+        Add-Type -AssemblyName System.Windows.Forms
+        [void][System.Windows.Forms.MessageBox]::Show("Setup stopped: $why`n`nDetails are in $LogFile", 'ComfyAvatar setup', 'OK', 'Error')
+        exit 1
+    }
     Write-Host ''
-    Write-Host "Setup stopped: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Setup stopped: $why" -ForegroundColor Red
     Write-Host 'Nothing is lost: run Install ComfyAvatar again and it goes on from where it stopped.'
     Write-Host "Details are in $LogFile"
-    Write-Log "STOPPED: $($_.Exception.Message)"
-    Write-Log ($_.ScriptStackTrace)
-    if (-not $Yes) { Read-Host 'Press Enter to close this window' | Out-Null }
     exit 1
+}
+finally {
+    if ($lock) { try { $lock.ReleaseMutex() } catch { } }
 }
