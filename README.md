@@ -484,7 +484,7 @@ The installer, run on the same laptop on 2026-12-12 (driver 610.74), into a copy
     was drawn in light and dark.
 - The tests: `tests/test_install.py` (41: the catalog against the configs, packs, resumed and refused downloads
   against a local server, reuse, sign-in files, the progress lines, `config.local.json`, the driver-to-PyTorch
-  rule), `tests/test_stills.py` (the picture models among them) and `tests/test_window.py` (8, on Windows: the
+  rule), `tests/test_stills.py` (the picture models among them) and `tests/test_window.py` (7, on Windows: the
   search for models, the window's pages, no deleting).
 
 Not run: a real sign-in download from Civitai through the window, a whole new ComfyUI installed through the
